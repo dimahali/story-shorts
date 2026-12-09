@@ -1,0 +1,31 @@
+# Quality check — preview.jpg and review.jpg
+
+Open the sheet and go through every frame. Fix anything that fails, then check again.
+
+**First 3 seconds**
+- Strongest picture of the video, subject obvious at phone size, a headline on screen by ~2 s.
+
+**Every scene**
+- The picture shows what the caption under it is saying. No "close enough" pictures.
+- Subject is in frame (not cropped at the forehead, not hidden behind text). Fix with `focus` or `card`.
+- Top text is readable against the picture. If not: `"shade": [0.85, 0.8]`, a darker grade, or shorter text.
+- Headline is 1–4 words and adds something the caption does not.
+- Nothing overlaps: headline / chips / stamp / captions / credit.
+- Not too dark, not blown out; the grade suits the mood and does not mislead.
+- Replica, model, illustration, modern photo of an old place: labelled on screen.
+
+**Rhythm**
+- A cut or a new overlay at least every ~4 s. No scene under 1.2 s. Build warnings about long or short scenes fixed.
+- Overlays land on their word (compare the timeline print-out with the sentence times from the `narrate` command).
+- At most two stamps; counters only for numbers that matter.
+
+**Ending**
+- Last frame holds the question or payoff; not a blank or half-faded text.
+
+**Build output**
+- `"ok": true`, 1080×1920, loudness near -14 LUFS, no silent stretches, no warnings left unexplained.
+- `out/credits.txt` lists every picture; it is pasted into `upload.md`.
+
+**What this check cannot do**
+Still frames do not show motion feel, and nothing here listens to the voice. Say so in the report, and name
+any word you suspect the voice may mispronounce so the user can listen for it.

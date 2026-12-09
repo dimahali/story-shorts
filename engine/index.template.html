@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Story</title>
+</head>
+<body>
+<script type="module">
+// This page never changes: the video is described by story.json, cues.json and img/credits.json.
+// Hand-drawn scenes (diagrams, maps, reconstructions) go in custom.js; see references/custom-scenes.md.
+import { runStory } from "./kit/story-kit.js";
+let custom = {};
+try { custom = await import("./custom.js"); } catch (e) { if (!/Failed to fetch|404|not found/i.test(String(e))) throw e; }
+await runStory(custom);
+</script>
+</body>
+</html>

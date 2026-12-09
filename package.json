@@ -1,0 +1,23 @@
+{
+  "name": "story-shorts",
+  "version": "1.0.0",
+  "description": "Turn a script into a narrated documentary-style vertical video with real, licensed photographs. Driven by any coding agent.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "story": "./story.mjs"
+  },
+  "scripts": {
+    "setup": "node story.mjs setup",
+    "doctor": "node story.mjs doctor",
+    "smoke": "node story.mjs smoke"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "playwright-core": "^1.50.0"
+  }
+}

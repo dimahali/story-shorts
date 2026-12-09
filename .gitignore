@@ -1,0 +1,14 @@
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# your videos stay on your computer; only the worked example is in the repository
+projects/*
+!projects/pompeii-casts/
+projects/*/out/
+projects/*/kit/
+projects/*/index.html
+projects/*/research/images/
+projects/*/img/_sheet.jpg

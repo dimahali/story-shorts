@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+// Check or render one story:
+//   node tools/build.mjs <project> --check     validate timings + layout, write out/preview.jpg (no render, ~30 s)
+//   node tools/build.mjs <project>             everything above, then mix the audio, render the MP4 and inspect it
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+
+import { HOME, VENDOR, findProject, prepareEnv } from "./env.mjs";
+const tools = await prepareEnv();
+const PY = tools.python;
+const { startStaticServer, REPO_ROOT } = await import("../vendor/explainer-video/core/render/server.mjs");
+const { launchHeadlessBrowser, resolveTargetUrl } = await import("../vendor/explainer-video/core/render/browser.mjs");
+const { runReadcheck } = await import("../vendor/explainer-video/core/render/readcheck.mjs");
+const { renderExplainer } = await import("../vendor/explainer-video/core/render/render-video.mjs");
+
+const args = process.argv.slice(2);
+const die = (m) => { console.error("\nBUILD STOPPED: " + m); process.exit(1); };
+if (!PY || !tools.ffmpeg) die("this folder is not set up yet. Run: node story.mjs setup");
+const proj = findProject(args[0]);
+if (!proj) die(`no project "${args[0] || ""}" (looked for projects/${args[0] || "<name>"}/story.json)`);
+// the page loads the engine from ./kit: a plain copy, refreshed on every build (no symlinks, so it works on Windows)
+const kit = path.join(proj, "kit");
+try { if (fs.lstatSync(kit).isSymbolicLink()) fs.unlinkSync(kit); } catch {}
+fs.cpSync(path.join(HOME, "engine"), kit, { recursive: true, force: true });
+fs.copyFileSync(path.join(HOME, "engine", "index.template.html"), path.join(proj, "index.html"));
+const checkOnly = args.includes("--check");
+const aspect = args.includes("--aspect") ? args[args.indexOf("--aspect") + 1] : "9:16";
+const html = path.join(proj, "index.html"), out = path.join(proj, "out");
+for (const f of ["story.json", "index.html", "narration.txt"]) if (!fs.existsSync(path.join(proj, f))) die(`${f} is missing in ${proj}`);
+if (!fs.existsSync(path.join(proj, "cues.json")) || !fs.existsSync(path.join(out, "voice.wav"))) die("no narration yet: run: node story.mjs narrate <name>");
+{
+  const crypto = await import("node:crypto");
+  const want = crypto.createHash("sha1").update(fs.readFileSync(path.join(proj, "narration.txt"), "utf8").replace(/\r\n/g, "\n").trim(), "utf8").digest("hex").slice(0, 16);
+  const have = JSON.parse(fs.readFileSync(path.join(proj, "cues.json"), "utf8")).script;
+  if (have && have !== want) die("narration.txt changed after it was recorded. Run: node story.mjs narrate <name>");
+}
+const py = (code, ...a) => execFileSync(PY, ["-c", code, ...a], { cwd: path.join(HOME, "tools"), encoding: "utf8" });
+const SHEET = "import sys,json\nfrom _common import sheet\nitems=json.loads(sys.argv[1]); sheet([tuple(i) for i in items], sys.argv[2], cols=int(sys.argv[3]), cell=270, label_h=60)";
+
+const browser = await launchHeadlessBrowser();
+try {
+  // 1. Load the page, read the resolved timeline, stop on any mistake in story.json.
+  const r = resolveTargetUrl(html, "", REPO_ROOT);
+  const srv = await startStaticServer({ rootDir: REPO_ROOT, extraMount: r.extraMount });
+  const W = aspect === "9:16" ? 1080 : 1920, H = aspect === "9:16" ? 1920 : 1080;
+  const page = await (await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 0.5 })).newPage();
+  const pageErrors = [];
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+  await page.goto(`${srv.baseUrl}${r.urlPath}?aspect=${aspect}&capture=1`, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => window.STORY_READY === true || window.STORY_REPORT?.errors?.length, null, { timeout: 30000 }).catch(() => {});
+  const rep = await page.evaluate(() => window.STORY_REPORT || null);
+  if (rep?.errors?.length) die(rep.errors.map((e) => "\n  ✗ " + e).join(""));
+  if (pageErrors.length) die("the page threw an error:\n  " + pageErrors.join("\n  "));
+  if (!rep) die("the page did not start (is the kit link in place?)");
+  console.log("TIMELINE");
+  for (const s of rep.scenes) { console.log(`  scene ${s.n}  ${s.start.toFixed(1)}–${s.end.toFixed(1)}s  ${s.image}`); for (const o of s.overlays) console.log(`      ${o}`); }
+  for (const w of rep.warnings) console.log("  WARNING: " + w);
+  if (rep.errors.length) die(rep.errors.map((e) => "\n  ✗ " + e).join(""));
+  const meta = await page.evaluate(() => ({ ...window.EXPLAINER_META }));
+
+  // 2. Preview sheet: two frames per scene plus the moment after each overlay lands.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "story-"));
+  const times = new Set();
+  for (const s of rep.scenes) { const len = s.end - s.start; times.add(+(s.start + Math.min(0.9, len * 0.4)).toFixed(2)); times.add(+(s.end - Math.min(0.5, len * 0.15)).toFixed(2)); for (const o of s.overlays) times.add(+(parseFloat(o) + 0.6).toFixed(2)); }
+  const list = [...times].filter((t) => t < meta.duration).sort((a, b) => a - b).filter((t, i, arr) => i === 0 || t - arr[i - 1] > 0.45);
+  const items = [];
+  for (const t of list) { await page.evaluate((x) => window.seekTo(x), t); const f = path.join(tmp, `p${String(Math.round(t * 100)).padStart(6, "0")}.jpg`); fs.writeFileSync(f, await page.screenshot({ type: "jpeg", quality: 80 })); const sc = rep.scenes.find((s) => t >= s.start && t < s.end); items.push([f, `${t.toFixed(1)}s`, `scene ${sc ? sc.n : "?"}`]); }
+  fs.mkdirSync(out, { recursive: true });
+  py(SHEET, JSON.stringify(items), path.join(out, "preview.jpg"), "8");
+  await srv.close();
+  console.log(`preview: ${path.join(out, "preview.jpg")}  (${items.length} frames)`);
+
+  // 3. Layout check: no text overlapping or leaving the frame.
+  const qa = await runReadcheck({ target: html, aspects: [aspect], samples: Math.max(40, Math.round(meta.duration * 1.5)), browserInstance: browser });
+  if (!qa.passed) die("layout check failed:\n  " + qa.aspects[aspect].issues.slice(0, 12).join("\n  "));
+  console.log("layout check passed");
+  if (checkOnly) { console.log(JSON.stringify({ ok: true, checked: true, duration: meta.duration, preview: path.join(out, "preview.jpg"), warnings: rep.warnings.length })); process.exit(0); }
+
+  // 4. Audio: narration + music + sound effects, mastered to -14 LUFS.
+  const events = path.join(out, "events.json");
+  fs.writeFileSync(events, JSON.stringify(meta.events || []));
+  const mix = path.join(out, "mix.wav");
+  const au = JSON.parse(fs.readFileSync(path.join(proj, "story.json"), "utf8")).audio || {};
+  const mixOut = execFileSync(PY, [path.join(HOME, "tools", "mix.py"), "--duration", String(meta.duration), "--bgm", meta.bgm || "docu_drone", "--bgm-gain", String(au.musicGain ?? 0.3),
+    "--room-tone", String(au.roomTone ?? 1), "--voice-room", String(au.voiceRoom ?? 1), "--events", events, "--voice", path.join(out, "voice.wav"), "--out", mix], { cwd: path.join(HOME, "tools"), encoding: "utf8" });
+  console.log("audio: " + mixOut.trim());
+
+  // 5. Render.
+  const mp4 = path.join(out, `${meta.id}-${aspect.replace(":", "x")}.mp4`);
+  await renderExplainer({ target: html, aspect, fps: 30, duration: meta.duration, outMp4: mp4, audioPath: mix, browserInstance: browser });
+
+  // 6. Inspect the finished file.
+  const ff = (a, o = {}) => execFileSync(a[0], a.slice(1), { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...o });
+  let lufs = "?", silences = 0;
+  const log = spawnSync("ffmpeg", ["-nostats", "-i", mp4, "-af", "ebur128,silencedetect=n=-45dB:d=2", "-f", "null", "-"], { encoding: "utf8", maxBuffer: 1 << 28 }).stderr || "";
+  // facts about the file come from ffmpeg's own report (no separate ffprobe needed)
+  const v = log.match(/Stream #0[^\n]*Video: (\w+)[^\n]*?, (\d{3,5})x(\d{3,5})[^\n]*?, ([\d.]+) fps/), d = log.match(/Duration: (\d+):(\d+):([\d.]+)/);
+  const secs = d ? (+d[1] * 3600 + +d[2] * 60 + +d[3]).toFixed(2) : "?";
+  const spec = v ? `${v[1]},${v[2]},${v[3]},${v[4]}fps ${secs}s ${(fs.statSync(mp4).size / 1048576).toFixed(1)}MB` : "unreadable";
+  const m = [...log.matchAll(/I:\s+(-?[\d.]+) LUFS/g)].pop(); if (m) lufs = m[1];
+  silences = (log.match(/silence_start/g) || []).length;
+  const rev = [];
+  for (let i = 0; i < 16; i++) { const t = (0.5 + (meta.duration - 1.0) * i / 15).toFixed(2), f = path.join(tmp, `r${String(i).padStart(2, "0")}.jpg`); ff(["ffmpeg", "-y", "-loglevel", "error", "-ss", t, "-i", mp4, "-frames:v", "1", "-vf", "scale=540:-1", f]); rev.push([f, `${t}s`, ""]); }
+  py(SHEET, JSON.stringify(rev), path.join(out, "review.jpg"), "8");
+  ff(["ffmpeg", "-y", "-loglevel", "error", "-ss", String(meta.thumbnailAt ?? 1.5), "-i", mp4, "-frames:v", "1", path.join(out, "thumbnail.jpg")]);
+  // credits for the description
+  const cr = JSON.parse(fs.readFileSync(path.join(proj, "img/credits.json"), "utf8")), story = JSON.parse(fs.readFileSync(path.join(proj, "story.json"), "utf8"));
+  const used = [...new Set(story.scenes.map((s) => s.image).filter(Boolean))];
+  fs.writeFileSync(path.join(out, "credits.txt"), "Image credits\n" + used.map((k) => `- ${cr[k].title || k}: ${cr[k].author || "unknown author"}, ${cr[k].license}${cr[k].source_url ? ", " + cr[k].source_url : ""}`).join("\n") + "\n");
+  fs.rmSync(tmp, { recursive: true, force: true });
+  const problems = [];
+  if (!/1080,1920|1920,1080/.test(spec)) problems.push("unexpected frame size");
+  if (!/^h264,/.test(spec)) problems.push("video stream is not H.264 or could not be read");
+  if (secs === "?" || Math.abs(secs - meta.duration) > 0.6) problems.push(`file length ${secs}s does not match the story length ${meta.duration}s`);
+  if (!/Audio: aac/.test(log)) problems.push("no AAC audio track");
+  if (lufs === "?" || Math.abs(parseFloat(lufs) + 14.5) > 1.6) problems.push(`loudness ${lufs} LUFS is off target`);
+  if (silences) problems.push(`${silences} silent stretch(es) over 2 s`);
+  console.log(JSON.stringify({ ok: problems.length === 0, problems, mp4, spec, lufs, duration: meta.duration, review: path.join(out, "review.jpg"), thumbnail: path.join(out, "thumbnail.jpg"), credits: path.join(out, "credits.txt") }, null, 1));
+} finally {
+  await browser.close();
+}
