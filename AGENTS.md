@@ -14,6 +14,14 @@ node story.mjs <command>
 Run it from the repository folder. If any command says the folder is not set up, run `node story.mjs setup` once
 (it needs Node.js 18+ and Python 3.9+ already installed; everything else it installs locally).
 
+## Before the first video
+Run `node story.mjs doctor`. If any line is marked ✗, run `node story.mjs setup` (a few minutes, needs internet),
+then `doctor` again. Do not install tools system-wide or work around a failed setup: show the user the output.
+
+How long commands take, so you can set timeouts: `narrate` 10–40 s, `images search` 10–60 s, `check` about 30 s,
+`build` 2–6 minutes for a 40–60 s video. Give `build` a timeout of at least 10 minutes, or run it in the
+background and read `projects/<name>/out/build.log` when it ends; the last lines hold the result.
+
 ## The files of one video — `projects/<name>/`
 
 | File | Written by | What it is |
@@ -91,8 +99,8 @@ pictures / text collisions, and writes `out/preview.jpg`. Open the preview and j
 `references/quality.md`. Fix `story.json`, run again.
 
 ### 9. Render and inspect
-`node story.mjs build <name>` (a few minutes; run it in the background if your tool allows). It must end with
-`"ok": true`. Open `out/review.jpg` and check it against `references/quality.md` again.
+`node story.mjs build <name>` (2–6 minutes; see the timeout note above). It must end with `"ok": true`;
+if it lists `problems`, fix them and build again. Open `out/review.jpg` and check it against `references/quality.md` again.
 
 ### 10. Write `upload.md`
 Title (≤ 60 characters, the hook, no promise the video does not keep), description (2–3 lines, then the contents

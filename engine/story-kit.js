@@ -97,7 +97,7 @@ export async function runStory(custom = {}) {
     const len = Math.min(s.t1, DUR) - s.t0;
     if (len < 1.2) report.warnings.push(`${where} is only ${len.toFixed(1)}s long`);
     if (len > 9 && !(s.overlays || []).length) report.warnings.push(`${where} holds one picture for ${len.toFixed(1)}s with nothing changing`);
-    if (s.image && !credits[s.image]) report.errors.push(`${where}: image "${s.image}" is not in img/credits.json (add it with tools/find_images.py)`);
+    if (s.image && !credits[s.image]) report.errors.push(`${where}: image "${s.image}" is not in img/credits.json (add it with: node story.mjs images pick …)`);
     if (s.custom && typeof custom[s.custom] !== "function") report.errors.push(`${where}: custom scene "${s.custom}" is not exported by custom.js`);
     if (!s.image && !s.custom && (s.layout || "photo") !== "plate") report.errors.push(`${where}: needs an image, a custom drawing, or layout "plate"`);
     s.grade = typeof s.grade === "string" ? (GRADES[s.grade] || { filter: s.grade }) : (s.grade || GRADES[story.grade] || GRADES.natural);

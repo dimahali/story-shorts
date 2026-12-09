@@ -8,10 +8,10 @@ PROJECTS = HOME / "projects"
 def script_hash(text):
     """Identity of a narration script, independent of line endings and outer whitespace."""
     import hashlib
-    return hashlib.sha1(text.replace("\r\n", "\n").strip().encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha1(text.lstrip("\ufeff").replace("\r\n", "\n").strip().encode("utf-8")).hexdigest()[:16]
 
 def read_text(p):
-    return pathlib.Path(p).read_text(encoding="utf-8")
+    return pathlib.Path(p).read_text(encoding="utf-8-sig")      # utf-8-sig: Windows editors may add a byte-order mark
 
 def project(arg):
     """Accept a project name or a path."""
@@ -24,7 +24,11 @@ def project(arg):
 
 def read_json(p, default=None):
     p = pathlib.Path(p)
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
+    if not p.exists(): return default
+    try:
+        return json.loads(p.read_text(encoding="utf-8-sig"))
+    except json.JSONDecodeError as e:
+        sys.exit(f"{p.name} is not valid JSON (line {e.lineno}, column {e.colno}): {e.msg}")
 
 def write_json(p, data):
     pathlib.Path(p).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

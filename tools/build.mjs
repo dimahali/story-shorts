@@ -16,6 +16,8 @@ const { runReadcheck } = await import("../vendor/explainer-video/core/render/rea
 const { renderExplainer } = await import("../vendor/explainer-video/core/render/render-video.mjs");
 
 const args = process.argv.slice(2);
+const text = (f) => fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "");            // Windows editors may add a byte-order mark
+const json = (f) => { try { return JSON.parse(text(f)); } catch (e) { die(`${path.basename(f)} is not valid JSON: ${e.message}`); } };
 const die = (m) => { console.error("\nBUILD STOPPED: " + m); process.exit(1); };
 if (!PY || !tools.ffmpeg) die("this folder is not set up yet. Run: node story.mjs setup");
 const proj = findProject(args[0]);
@@ -32,10 +34,11 @@ for (const f of ["story.json", "index.html", "narration.txt"]) if (!fs.existsSyn
 if (!fs.existsSync(path.join(proj, "cues.json")) || !fs.existsSync(path.join(out, "voice.wav"))) die("no narration yet: run: node story.mjs narrate <name>");
 {
   const crypto = await import("node:crypto");
-  const want = crypto.createHash("sha1").update(fs.readFileSync(path.join(proj, "narration.txt"), "utf8").replace(/\r\n/g, "\n").trim(), "utf8").digest("hex").slice(0, 16);
-  const have = JSON.parse(fs.readFileSync(path.join(proj, "cues.json"), "utf8")).script;
+  const want = crypto.createHash("sha1").update(text(path.join(proj, "narration.txt")).replace(/\r\n/g, "\n").trim(), "utf8").digest("hex").slice(0, 16);
+  const have = json(path.join(proj, "cues.json")).script;
   if (have && have !== want) die("narration.txt changed after it was recorded. Run: node story.mjs narrate <name>");
 }
+json(path.join(proj, "story.json"));
 const py = (code, ...a) => execFileSync(PY, ["-c", code, ...a], { cwd: path.join(HOME, "tools"), encoding: "utf8" });
 const SHEET = "import sys,json\nfrom _common import sheet\nitems=json.loads(sys.argv[1]); sheet([tuple(i) for i in items], sys.argv[2], cols=int(sys.argv[3]), cell=270, label_h=60)";
 
@@ -82,7 +85,7 @@ try {
   const events = path.join(out, "events.json");
   fs.writeFileSync(events, JSON.stringify(meta.events || []));
   const mix = path.join(out, "mix.wav");
-  const au = JSON.parse(fs.readFileSync(path.join(proj, "story.json"), "utf8")).audio || {};
+  const au = json(path.join(proj, "story.json")).audio || {};
   const mixOut = execFileSync(PY, [path.join(HOME, "tools", "mix.py"), "--duration", String(meta.duration), "--bgm", meta.bgm || "docu_drone", "--bgm-gain", String(au.musicGain ?? 0.3),
     "--room-tone", String(au.roomTone ?? 1), "--voice-room", String(au.voiceRoom ?? 1), "--events", events, "--voice", path.join(out, "voice.wav"), "--out", mix], { cwd: path.join(HOME, "tools"), encoding: "utf8" });
   console.log("audio: " + mixOut.trim());
@@ -106,7 +109,7 @@ try {
   py(SHEET, JSON.stringify(rev), path.join(out, "review.jpg"), "8");
   ff(["ffmpeg", "-y", "-loglevel", "error", "-ss", String(meta.thumbnailAt ?? 1.5), "-i", mp4, "-frames:v", "1", path.join(out, "thumbnail.jpg")]);
   // credits for the description
-  const cr = JSON.parse(fs.readFileSync(path.join(proj, "img/credits.json"), "utf8")), story = JSON.parse(fs.readFileSync(path.join(proj, "story.json"), "utf8"));
+  const cr = json(path.join(proj, "img", "credits.json")), story = json(path.join(proj, "story.json"));
   const used = [...new Set(story.scenes.map((s) => s.image).filter(Boolean))];
   fs.writeFileSync(path.join(out, "credits.txt"), "Image credits\n" + used.map((k) => `- ${cr[k].title || k}: ${cr[k].author || "unknown author"}, ${cr[k].license}${cr[k].source_url ? ", " + cr[k].source_url : ""}`).join("\n") + "\n");
   fs.rmSync(tmp, { recursive: true, force: true });

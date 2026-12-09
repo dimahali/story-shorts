@@ -18,16 +18,17 @@ You need two things installed first:
 1. **Node.js 18 or newer**: https://nodejs.org
 2. **Python 3.9 or newer**: https://www.python.org/downloads/ (on Windows, tick "Add python.exe to PATH")
 
-Then, in a terminal:
+Then get this folder: either `git clone https://github.com/dimahali/story-shorts.git`, or on the GitHub page
+press **Code → Download ZIP** and unpack it. Open a terminal in the folder (Windows: PowerShell or Command
+Prompt both work) and run:
 
 ```
-git clone https://github.com/dimahali/story-shorts.git
-cd story-shorts
 node story.mjs setup
 ```
 
-Setup downloads a private copy of everything else (a browser for rendering, ffmpeg, the Python packages) into
-this folder. It takes a few minutes and about 600 MB of disk. Nothing is installed system-wide.
+Setup downloads everything else (a browser for rendering, ffmpeg, the Python packages). It takes a few minutes
+and about 800 MB of disk. The packages go into this folder; the rendering browser goes into Playwright's own
+cache folder in your user account. Nothing replaces or changes programs you already have.
 
 Check that it works:
 
@@ -35,7 +36,8 @@ Check that it works:
 node story.mjs smoke
 ```
 
-This renders the bundled example and should end with "Smoke test passed".
+This renders the bundled example (music and effects, no voice, no internet needed) and should end with
+"Smoke test passed". It takes two to five minutes.
 
 ## Make a video
 
@@ -95,6 +97,9 @@ Known limits:
 - The agent needs web access to check facts and must be able to look at images to choose good pictures.
 - The narration uses Microsoft Edge's online read-aloud voices through the `edge-tts` package. This is an
   unofficial free service: it needs an internet connection and could change or stop working.
+- Tested with English scripts. Other languages written in Latin letters should work with a matching voice;
+  scripts in other alphabets (Arabic, Urdu, Hindi, Chinese…) are not supported yet.
+- Rendering a one-minute video takes a few minutes and is slower on old computers.
 - Small pictures on Wikimedia Commons (under 960 px wide) cannot be fetched automatically.
 
 ## Doing it by hand
@@ -123,6 +128,8 @@ The format of `story.json` is described in `references/story-schema.md`; a full 
 | Linux: the browser will not start | `npx playwright-core install-deps chromium` |
 | "Voice service failed" | Check the internet connection and try again in a minute |
 | "narration.txt changed after it was recorded" | `node story.mjs narrate <name>` |
+| The agent's command times out during `build` | Ask it to allow 10 minutes, or run `node story.mjs build <name>` yourself |
+| The video has no voice | The smoke test is silent by design. Run `narrate` and then `build` for that project |
 | Anything else | `node story.mjs doctor` shows what is missing |
 
 ## Folder layout

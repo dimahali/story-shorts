@@ -14,7 +14,7 @@ for d in ("img", "research", "out"):
     (p / d).mkdir(parents=True)
 shutil.copy(HOME / "engine/index.template.html", p / "index.html")
 (p / "custom.js").write_text(encoding="utf-8", data="// Hand-drawn scenes for this video. Export one function per scene; see references/custom-scenes.md.\nexport {};\n")
-(p / "narration.txt").write_text(pathlib.Path(a.script).read_text(encoding="utf-8") if a.script else "", encoding="utf-8")
+(p / "narration.txt").write_text(pathlib.Path(a.script).read_text(encoding="utf-8-sig") if a.script else "", encoding="utf-8")
 (p / "research/facts.md").write_text(encoding="utf-8", data="# Fact check\n\n| # | Claim in the script | Verdict | Source |\n|---|---|---|---|\n")
 write_json(p / "img/credits.json", {})
 write_json(p / "story.json", {

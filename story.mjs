@@ -14,9 +14,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { HOME, VENV_PY, WIN, prepareEnv } from "./tools/env.mjs";
+import { HOME, VENV_PY, WIN, findProject, prepareEnv } from "./tools/env.mjs";
 
+if (Number(process.versions.node.split(".")[0]) < 18) { console.error("story-shorts needs Node.js 18 or newer (this is " + process.versions.node + "). Install it from https://nodejs.org"); process.exit(1); }
+const START = process.cwd();
 const [cmd, ...rest] = process.argv.slice(2);
+// file arguments are given relative to where the user stands, while the tools run from the repository folder
+for (let i = 0; i < rest.length - 1; i++) if (rest[i] === "--script" || rest[i] === "--file") rest[i + 1] = path.resolve(START, rest[i + 1]);
 const run = (bin, args, opts = {}) => spawnSync(bin, args, { stdio: "inherit", cwd: HOME, ...opts });
 const quiet = (bin, args) => spawnSync(bin, args, { encoding: "utf8", cwd: HOME });
 const fail = (m) => { console.error("\n✗ " + m); process.exit(1); };
@@ -77,24 +81,36 @@ async function smoke() {
   const proj = path.join(HOME, "projects", "pompeii-casts"), out = path.join(proj, "out");
   if (!fs.existsSync(path.join(proj, "cues.json"))) fail("The example project is missing: projects/pompeii-casts");
   fs.mkdirSync(out, { recursive: true });
-  if (!fs.existsSync(path.join(out, "voice.wav"))) {                      // no network needed: a silent track of the right length
+  const voice = path.join(out, "voice.wav"), silent = !fs.existsSync(voice);
+  if (silent) {                                                           // no network needed: a silent track of the right length
     const dur = JSON.parse(fs.readFileSync(path.join(proj, "cues.json"), "utf8")).duration;
     if (run("ffmpeg", ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", String(dur), path.join(out, "voice.wav")]).status !== 0) fail("ffmpeg could not write the test audio");
-    console.log("(smoke test uses a silent voice track; run `node story.mjs narrate pompeii-casts` for the real voice)");
   }
   const r = run(process.execPath, [path.join("tools", "build.mjs"), "pompeii-casts", ...rest]);
+  if (silent) fs.rmSync(voice, { force: true });                          // so a later real build cannot pick up the silent track
   if (r.status !== 0) fail("Smoke test failed.");
+  if (silent) console.log("\nNote: this test video has music and effects but no voice. For the voice: node story.mjs narrate pompeii-casts, then node story.mjs build pompeii-casts");
   console.log("\n✓ Smoke test passed: " + path.join(out, "pompeii-casts-9x16.mp4"));
 }
 
 if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") {
-  console.log(fs.readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 14).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
+  console.log(fs.readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 13).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
 } else if (cmd === "setup") await setup();
 else if (cmd === "doctor") process.exit((await doctor()) ? 0 : 1);
 else if (cmd === "smoke") await smoke();
 else if (cmd === "check" || cmd === "build") {
   await prepareEnv();
-  process.exit(run(process.execPath, [path.join("tools", "build.mjs"), ...rest, ...(cmd === "check" ? ["--check"] : [])]).status ?? 1);
+  const t0 = Date.now();
+  const { spawn } = await import("node:child_process");
+  const proj = findProject(rest[0]); let log = "";
+  const child = spawn(process.execPath, [path.join("tools", "build.mjs"), ...rest, ...(cmd === "check" ? ["--check"] : [])], { cwd: HOME, stdio: ["ignore", "pipe", "pipe"] });
+  child.stdout.on("data", (d) => { log += d; process.stdout.write(d); });
+  child.stderr.on("data", (d) => { log += d; process.stderr.write(d); });
+  const code = await new Promise((res) => child.on("close", (c) => res(c ?? 1)));
+  const secs = Math.round((Date.now() - t0) / 1000);
+  if (proj) { fs.mkdirSync(path.join(proj, "out"), { recursive: true }); fs.writeFileSync(path.join(proj, "out", cmd + ".log"), log + `\nexit ${code} after ${secs} s\n`); }
+  console.log(`(${cmd} took ${secs} s${proj ? "; log: " + path.join(proj, "out", cmd + ".log") : ""})`);
+  process.exit(code);
 } else if (TOOLS[cmd]) {
   const env = await prepareEnv();
   if (!env.python) fail("Not set up yet. Run: node story.mjs setup");
