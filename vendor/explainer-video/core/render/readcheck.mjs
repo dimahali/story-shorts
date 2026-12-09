@@ -90,9 +90,8 @@ export async function runReadcheck({
             const ta = snap.texts[a];
             const tb = snap.texts[b];
             if (ta.alpha < 0.55 || tb.alpha < 0.55) continue;
-            if (ta.role === "stamp" || tb.role === "stamp") continue;
             const ratio = overlapMetrics(ta, tb);
-            if (ratio > 0.32) {
+            if (ratio > (ta.role === "stamp" || tb.role === "stamp" ? 0.2 : 0.1)) {
               issues.push(
                 `[t=${t}s ${aspect}] Text collision (${Math.round(ratio * 100)}%): "${ta.text.slice(0, 24)}" overlaps "${tb.text.slice(0, 24)}"`
               );

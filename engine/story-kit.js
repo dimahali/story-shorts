@@ -214,7 +214,7 @@ export async function runStory(custom = {}) {
   function chip(ctx, text, x, y, { alpha = 1, dot = null, size = 50, check = false } = {}) {
     if (alpha <= 0.01) return;
     const k = layout().k; size = fit(ctx, text, size * k, 700, st.safe.w - 120);
-    st.drawChip(text, x, y, { size, padX: size * 0.58, padY: size * 0.31, align: "center", alpha, color: "#fff", dotColor: dot, family: FONT, weight: 700, radius: 12,
+    st.drawChip(text, x, y - size * 0.81, { size, padX: size * 0.58, padY: size * 0.31, align: "center", alpha, color: "#fff", dotColor: dot, family: FONT, weight: 700, radius: 12,
       bg: check ? "rgba(12,40,24,0.88)" : "rgba(10,12,16,0.84)", border: check ? "rgba(80,220,140,0.6)" : "rgba(255,255,255,0.28)" });
   }
   function stamp(ctx, text, x, y, t0, t, { size = 130, rot = -0.05, color = P.accent, alpha = 1 } = {}) {
@@ -249,7 +249,19 @@ export async function runStory(custom = {}) {
   };
   const api = { st, P, clamp, lerp, ramp, win, E, IO, backOut, photo, shade, vignette, tint, grid, headline, chip, stamp, pulseDot, imgs, layout, FONT, resolve };
 
-  const rowsY = (L) => [L.head + 76, L.head + 198 * L.k, L.head + 290 * L.k, L.head + 376 * L.k, L.head + 462 * L.k];
+  // Rows are spaced by what each one holds in this scene, so a tall stamp or a headline under a chip never touches its neighbour.
+  const halfOf = (o) => o.type === "stamp" ? (o.size || 130) * 0.64 + 12 : o.type === "chip" ? (o.size || 50) * 0.82 : (o.size || (o.row === 0 ? 112 : 92)) * 0.5;
+  function rowHalves(s) {
+    if (s._halves) return s._halves;
+    const h = [56, 41, 41, 41, 41];
+    for (const o of s.ov) { if (o.type === "pin" || o.row < 0) continue; const r = Math.min(o.row, 4), v = halfOf(o); if (!h[r + "set"] || v > h[r]) { h[r] = Math.max(v, h[r + "set"] ? h[r] : 0); h[r + "set"] = 1; } }
+    return (s._halves = h.slice(0, 5));
+  }
+  function rowsY(L, s) {
+    const h = s ? rowHalves(s) : [56, 41, 41, 41, 41], ys = [L.head + 76];
+    for (let r = 1; r < 5; r++) ys.push(ys[r - 1] + (h[r - 1] + h[r] + 18) * L.k);
+    return ys;
+  }
   function drawBg(ctx, s, t, L) {
     const img = imgs[s.image], len = Math.max(0.5, Math.min(s.t1, DUR) - s.t0), p = clamp((t - s.t0) / len), q = IO(p);
     const a = s.move.from || {}, b = { ...a, ...(s.move.to || {}) }, f = s.focus || [0.5, 0.5];
@@ -261,7 +273,7 @@ export async function runStory(custom = {}) {
     else if (mode === "card" && img) {
       photo(ctx, img, { zoom: 1.3, filter: "blur(28px) brightness(0.32) saturate(0.7)" });
       const used = Math.max(0, ...s.ov.filter((o) => o.type !== "pin" && o.pos !== "middle").map((o) => Math.min(o.row, 4)));
-      const cTop = rowsY(L)[used] + (used === 0 ? 100 : 62), cBot = L.H * 0.685;      // the space between the text rows and the captions
+      const cTop = rowsY(L, s)[used] + (rowHalves(s)[used] + 34) * L.k, cBot = L.H * 0.685;      // the space between the text rows and the captions
       const maxW = L.P ? L.W - 2 * L.s.x : L.W * 0.5, maxH = L.P ? cBot - cTop : L.H * 0.62;
       const ar = img.width / img.height, cw = Math.min(maxW, maxH * ar), ch = cw / ar, ccx = L.W / 2, ccy = L.P ? (cTop + cBot) / 2 : L.H * 0.56;
       ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 40; ctx.fillStyle = "#111"; ctx.fillRect(ccx - cw / 2, ccy - ch / 2, cw, ch); ctx.restore();
@@ -286,7 +298,7 @@ export async function runStory(custom = {}) {
     }
   }
   function drawFg(ctx, s, t, L) {
-    const x = L.W / 2, rows = rowsY(L), kick = L.s.top + 36;
+    const x = L.W / 2, rows = rowsY(L, s), kick = L.s.top + 44;
     for (const o of s.ov) {
       if (o.type === "pin") { if (o.label && s._map) { const al = win(t, o.t0, Math.min(o.t1, s.t1)); const [px, py] = s._map(o.x, o.y); chip(ctx, o.label, clamp(px, L.s.left + 200, L.s.right - 200), py + (o.labelDy ?? 120) * L.k, { alpha: al, dot: col(o.color, P.accent), size: 38 }); } continue; }
       const al = win(t, o.t0, o.t1, o.type === "stamp" ? 0.01 : 0.25, 0.22); if (al <= 0) continue;
@@ -299,7 +311,7 @@ export async function runStory(custom = {}) {
         if (o.strikeT != null && t >= o.strikeT) { ctx.save(); ctx.font = `800 ${size}px ${FONT}`; const w = ctx.measureText(text).width, q = E(ramp(t, o.strikeT, 0.3)); ctx.globalAlpha *= al; ctx.strokeStyle = P.accent; ctx.lineWidth = Math.max(8, size * 0.11); ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x - w / 2 - 12, y + size * 0.12); ctx.lineTo(x - w / 2 - 12 + (w + 24) * q, y - size * 0.12); ctx.stroke(); ctx.restore(); }
       } else if (o.type === "chip") chip(ctx, o.text, x, y, { alpha: al, dot: o.dot ? col(o.dot) : null, size: o.size || (o.row === -1 ? 36 : 50), check: o._check });
       else if (o.type === "stamp") {
-        const c = col(o.color, P.accent); stamp(ctx, o.text, x, y + 14, o.t0, t, { size: (o.size || 130) * L.k, rot: o.rot ?? -0.05, color: c, alpha: al });
+        const c = col(o.color, P.accent); stamp(ctx, o.text, x, y, o.t0, t, { size: (o.size || 130) * L.k, rot: o.rot ?? -0.05, color: c, alpha: al });
         if (o.strikeT != null && t >= o.strikeT) { const q = E(ramp(t, o.strikeT, 0.3)), w = L.s.w * 0.62; ctx.save(); ctx.globalAlpha *= al; ctx.strokeStyle = P.accent; ctx.lineWidth = 14; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x - w / 2, y + 34); ctx.lineTo(x - w / 2 + w * q, y - 14); ctx.stroke(); ctx.restore(); }
       }
     }

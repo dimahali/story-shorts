@@ -69,10 +69,10 @@ or stand-in as such on screen.
 Read `references/images.md`. Search all shots in ONE command so one look covers everything:
 
 ```
-node story.mjs images search <name> "exact subject one" "exact subject two" "place or mood three"
+node story.mjs images search <name> "exact subject" "person name" "place" "mood or stand-in"
 ```
 
-Open the contact sheet it prints (`research/images/_all.jpg`) **and look at it**. Choose by eye (sharp, subject
+Keep each query to 2–3 words. Open the contact sheet it prints (`research/images/_all.jpg`) **and look at it**. Choose by eye (sharp, subject
 clear, survives a tall crop, ≥1000 px on the short side), then for each shot:
 `node story.mjs images pick <name> "<same query>" <number> <short-key>`.
 Only pictures recorded in `img/credits.json` can be used; the build stops otherwise. Finish with

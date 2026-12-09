@@ -53,9 +53,9 @@ async function doctor(verbose = true) {
 
 async function setup() {
   console.log("1/4 Node packages");
-  const npm = (env) => run(WIN ? "npm.cmd" : "npm", ["install", "--no-audit", "--no-fund"], { shell: WIN, env: { ...process.env, ...env } }).status === 0;
-  // some networks advertise IPv6 that does not work; Node then times out while browsers are fine, so the retry prefers IPv4
-  if (!npm({}) && !npm({ NODE_OPTIONS: "--dns-result-order=ipv4first" })) fail("npm install failed. Check the internet connection and run this command again.");
+  // Prefer IPv4: some networks advertise IPv6 that does not work, and Node then times out while browsers are fine.
+  const net = { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --dns-result-order=ipv4first`.trim() };
+  if (run(WIN ? "npm.cmd" : "npm", ["install", "--no-audit", "--no-fund"], { shell: WIN, env: net }).status !== 0) fail("npm install failed. Check the internet connection and run this command again.");
   const ffInstall = path.join(HOME, "node_modules", "ffmpeg-static", "install.js");      // newer npm versions may skip package install scripts
   if (!(await prepareEnv()).ffmpeg && fs.existsSync(ffInstall)) run(process.execPath, [ffInstall], { cwd: path.dirname(ffInstall) });
   console.log("2/4 Python environment");
@@ -66,8 +66,7 @@ async function setup() {
   }
   if (run(VENV_PY, ["-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", "requirements.txt"]).status !== 0) fail("pip install failed. Check the internet connection and run this command again.");
   console.log("3/4 Headless browser (about 150 MB, once)");
-  const pw = (env) => run(process.execPath, [path.join("node_modules", "playwright-core", "cli.js"), "install", "chromium"], { env: { ...process.env, ...env } }).status === 0;
-  if (!pw({}) && !pw({ NODE_OPTIONS: "--dns-result-order=ipv4first" })) fail("Browser download failed. Run this command again.");
+  if (run(process.execPath, [path.join("node_modules", "playwright-core", "cli.js"), "install", "chromium"], { env: net }).status !== 0) fail("Browser download failed. Run this command again.");
   console.log("4/4 Checking");
   if (!(await doctor())) fail("Setup finished with problems; see the lines marked ✗ above. On Linux a missing browser library is fixed with:\n    npx playwright-core install-deps chromium");
   console.log("\nReady. Try:  node story.mjs smoke");

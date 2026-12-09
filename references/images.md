@@ -15,6 +15,7 @@ Give several queries in one command to get one combined sheet (`research/images/
 - Try the local-language name and the museum: `"Mechanism of Antikythera NAMA"`.
 - For atmosphere shots search the place and the condition: `"Ötztal Alps glacier"`, `"total solar eclipse"`.
 - For people search full name plus year or role; check the description says it is that person.
+- Keep queries short: 2–3 words. Long queries usually return nothing (`"Siberian taiga"` works, `"Siberian taiga swamp aerial"` does not).
 - Run 2–4 different queries per shot before settling. A mediocre picture is the commonest quality problem.
 
 ## Licences
