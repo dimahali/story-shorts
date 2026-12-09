@@ -127,6 +127,7 @@ The format of `story.json` is described in `references/story-schema.md`; a full 
 | Setup stops at "npm install failed" or "Browser download failed" | Run `node story.mjs setup` again; it continues where it stopped |
 | Linux: the browser will not start | `npx playwright-core install-deps chromium` |
 | "Voice service failed" | Check the internet connection and try again in a minute |
+| `CERTIFICATE_VERIFY_FAILED` during `images` or `narrate` | Update the folder (`git pull`); proxy certificates named in `SSL_CERT_FILE` are trusted since December 2026. Still failing: run that one command in a normal terminal |
 | "narration.txt changed after it was recorded" | `node story.mjs narrate <name>` |
 | The agent's command times out during `build` | Ask it to allow 10 minutes, or run `node story.mjs build <name>` yourself |
 | The video has no voice | The smoke test is silent by design. Run `narrate` and then `build` for that project |

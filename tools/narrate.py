@@ -18,7 +18,11 @@ machine-made. After recording, each gap is re-timed by what it means:
 import argparse, asyncio, difflib, re, subprocess, sys, time, unicodedata, wave
 import numpy as np
 import edge_tts
-from _common import project, read_json, write_json, read_text, script_hash
+from _common import project, read_json, write_json, read_text, script_hash, trust
+try:
+    from edge_tts import network as _net
+    trust(_net.SSL_CTX)          # the voice library trusts certifi only; add any proxy certificate
+except Exception: pass
 
 MARK = re.compile(r"\[(pause|beat)\]", re.I)
 

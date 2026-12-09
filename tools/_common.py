@@ -1,9 +1,36 @@
 """Shared helpers for the story-shorts tools."""
-import json, pathlib, re, sys
+import json, os, pathlib, re, ssl, sys
 
 HOME = pathlib.Path(__file__).resolve().parent.parent          # the repository folder
 VENDOR = HOME / "vendor" / "explainer-video"
 PROJECTS = HOME / "projects"
+
+def extra_ca_files():
+    """Certificate files an agent's terminal or a company proxy asks us to trust (Antigravity sets SSL_CERT_FILE)."""
+    seen = []
+    for var in ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "NODE_EXTRA_CA_CERTS"):
+        f = os.environ.get(var)
+        if f and os.path.isfile(f) and f not in seen: seen.append(f)
+    return seen
+
+def trust(ctx):
+    """Add every certificate source we know to a context. Verification stays on; the trust list only grows."""
+    for f in extra_ca_files():
+        try: ctx.load_verify_locations(cafile=f)
+        except Exception: pass
+    return ctx
+
+def ssl_context():
+    """Public websites AND a proxy certificate must both verify, so trust the union:
+    the system store, certifi's list, and any file named in the environment."""
+    saved = {k: os.environ.pop(k) for k in ("SSL_CERT_FILE", "SSL_CERT_DIR") if k in os.environ}
+    try: ctx = ssl.create_default_context()          # system store, not replaced by SSL_CERT_FILE
+    finally: os.environ.update(saved)
+    try:
+        import certifi
+        ctx.load_verify_locations(cafile=certifi.where())
+    except Exception: pass
+    return trust(ctx)
 
 def script_hash(text):
     """Identity of a narration script, independent of line endings and outer whitespace."""

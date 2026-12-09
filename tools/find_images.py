@@ -13,15 +13,19 @@
 Only public-domain, CC0, CC BY and CC BY-SA pictures are accepted. NonCommercial (NC) and NoDerivatives (ND)
 licences are refused: the first forbids a monetised channel, the second forbids cropping and grading."""
 import argparse, html, io, json, pathlib, re, sys, time, urllib.parse, urllib.request
-from _common import project, read_json, write_json, slug, sheet
+from _common import project, read_json, write_json, slug, sheet, ssl_context
 
 UA = {"User-Agent": "story-shorts/1.0 (image research tool)"}
 
+_CTX = None
+
 def fetch(url, binary=False, timeout=40, tries=4):
     import urllib.error
+    global _CTX
+    if _CTX is None: _CTX = ssl_context()
     for attempt in range(tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout, context=_CTX) as r:
                 data = r.read()
             return data if binary else json.loads(data)
         except urllib.error.HTTPError as e:
