@@ -86,7 +86,7 @@ try {
   fs.writeFileSync(events, JSON.stringify(meta.events || []));
   const mix = path.join(out, "mix.wav");
   const au = json(path.join(proj, "story.json")).audio || {};
-  const mixOut = execFileSync(PY, [path.join(HOME, "tools", "mix.py"), "--duration", String(meta.duration), "--bgm", meta.bgm || "docu_drone", "--bgm-gain", String(au.musicGain ?? 0.3),
+  const mixOut = execFileSync(PY, [path.join(HOME, "tools", "mix.py"), "--duration", String(meta.duration), "--bgm", meta.bgm || "docu_drone", "--bgm-gain", String(au.musicGain ?? 0.2), "--sfx-gain", String(au.sfxGain ?? 1),
     "--room-tone", String(au.roomTone ?? 1), "--voice-room", String(au.voiceRoom ?? 1), "--events", events, "--voice", path.join(out, "voice.wav"), "--out", mix], { cwd: path.join(HOME, "tools"), encoding: "utf8" });
   console.log("audio: " + mixOut.trim());
 

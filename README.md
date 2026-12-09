@@ -65,6 +65,7 @@ If your agent does not pick up the instructions on its own, start your message w
 | "Do not change my wording" | wrong facts are fixed and every change is listed |
 | Your own pictures (file paths) | the agent finds free-licence pictures |
 | Music: `docu_drone`, `minimal_pad`, `editorial_pulse`, `cyber_grid` | `docu_drone` |
+| "Quieter music", "fewer sound effects", "no music" | soft music and effects under the voice |
 | A different voice, e.g. `en-GB-RyanNeural` | `en-US-AndrewMultilingualNeural` |
 
 You can shape the delivery in the script itself: a blank line starts a new thought, `[pause]` adds half a

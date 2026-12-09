@@ -2,7 +2,7 @@
 """Mix narration + music + room tone + sound effects for one story, mastered to -14 LUFS.
 
   python tools/mix.py --voice out/voice.wav --duration 41.8 --bgm docu_drone --events out/events.json --out out/mix.wav
-                      [--bgm-gain 0.3] [--room-tone 1.0] [--voice-room 1.0]
+                      [--bgm-gain 0.2] [--sfx-gain 1.0] [--room-tone 1.0] [--voice-room 1.0]
 
 What makes it sound less synthetic than a plain voice-over-music mix:
   * the voice starts exactly at 0 so captions stay in sync;
@@ -38,7 +38,7 @@ def smooth_follow(x, up_s, down_s, rate):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--voice", required=True); ap.add_argument("--duration", type=float, required=True)
-    ap.add_argument("--bgm", default="docu_drone"); ap.add_argument("--bgm-gain", type=float, default=0.3)
+    ap.add_argument("--bgm", default="docu_drone"); ap.add_argument("--bgm-gain", type=float, default=0.2); ap.add_argument("--sfx-gain", type=float, default=1.0)
     ap.add_argument("--events"); ap.add_argument("--out", required=True)
     ap.add_argument("--room-tone", type=float, default=1.0); ap.add_argument("--voice-room", type=float, default=1.0)
     a = ap.parse_args()
@@ -64,8 +64,8 @@ def main():
     for i, x in enumerate(active):
         run = 0 if x else run + 1; pause_len[i] = run / CR
     depth = np.clip(pause_len / 0.6, 0, 1)                                   # long pauses open the music further
-    # music gain in dB: -11 under speech, up to -3.5 in short pauses, 0 in long ones and after the last word
-    target_db = -11 * speak + (1 - speak) * (-3.5 + 3.5 * depth)
+    # music gain in dB: -11 under speech, up to -5 in short pauses, -2 in long ones and after the last word
+    target_db = -11 * speak + (1 - speak) * (-5 + 3 * depth)
     music_db = smooth_follow(target_db, up_s=0.32, down_s=0.07, rate=CR)
     tt = np.arange(len(music_db)) / CR
     music_db += 1.1 * np.sin(2 * np.pi * 0.071 * tt + 1.3) + 0.6 * np.sin(2 * np.pi * 0.19 * tt)   # slow breathing
@@ -81,13 +81,13 @@ def main():
         b4, c4 = signal.butter(1, 90 / (SR / 2), btype="high"); tone = signal.lfilter(b4, c4, tone, axis=0)
         tone /= np.sqrt(np.mean(tone ** 2)) + 1e-9
         drift = np.interp(np.arange(n) / SR, np.arange(0, a.duration + 3, 1.7), 0.75 + 0.5 * rng.random(int((a.duration + 3) / 1.7) + 1))
-        swell = np.interp(np.arange(n) / SR, tt, 1 + 0.6 * (1 - speak))      # a little more present in the gaps
+        swell = np.interp(np.arange(n) / SR, tt, 1 + 0.3 * (1 - speak))      # a little more present in the gaps
         fade = np.minimum(1, np.minimum(np.arange(n), n - np.arange(n)) / (0.4 * SR))
-        master += tone * (10 ** (-52 / 20)) * a.room_tone * (drift * swell * fade)[:, None]
+        master += tone * (10 ** (-60 / 20)) * a.room_tone * (drift * swell * fade)[:, None]
 
     events = json.load(open(a.events, encoding="utf-8")) if a.events and os.path.exists(a.events) else []
     for i, ev in enumerate(events):
-        clip = synth_sfx(ev["sfx"], seed=100 + i * 17, pan=float(ev.get("pan", (-0.25, 0.2, 0, 0.3, -0.15)[i % 5]))) * float(ev.get("gain", 0.7)) * 0.8
+        clip = synth_sfx(ev["sfx"], seed=100 + i * 17, pan=float(ev.get("pan", (-0.25, 0.2, 0, 0.3, -0.15)[i % 5]))) * float(ev.get("gain", 0.7)) * 0.5 * a.sfx_gain
         s = max(0, int(float(ev["t"]) * SR)); m = min(len(clip), n - s)
         if m > 0: master[s:s + m] += clip[:m]
 

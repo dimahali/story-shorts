@@ -6,7 +6,7 @@
   "title": "The 2,000-Year-Old Computer",
   "voice": { "name": "en-US-AndrewMultilingualNeural", "rate": "+0%", "pacing": 1.0 },   // pacing scales every pause
   "pronounce": { "Ötzi": "Urtsi" },          // spoken that way, shown as written
-  "audio": { "musicGain": 0.3, "roomTone": 1, "voiceRoom": 1 },   // 0 switches a layer off
+  "audio": { "musicGain": 0.2, "sfxGain": 1, "roomTone": 1, "voiceRoom": 1 },   // 0 switches a layer off; 0.5 halves it
   "bgm": "docu_drone",                       // docu_drone | minimal_pad | editorial_pulse | cyber_grid
   "palette": { "accent": "#FF3B30", "highlight": "#FFD400", "cool": "#BFE6FF" },
   "grade": "natural",                        // default grade for scenes that set none
