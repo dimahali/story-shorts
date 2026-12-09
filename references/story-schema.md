@@ -6,7 +6,7 @@
   "title": "The 2,000-Year-Old Computer",
   "voice": { "name": "en-US-AndrewMultilingualNeural", "rate": "+0%", "pacing": 1.0 },   // pacing scales every pause
   "pronounce": { "Ötzi": "Urtsi" },          // spoken that way, shown as written
-  "audio": { "musicGain": 0.2, "sfxGain": 1, "roomTone": 1, "voiceRoom": 1 },   // 0 switches a layer off; 0.5 halves it
+  "notice": "UNVERIFIED STORY",              // only when the story cannot be confirmed: stays on screen throughout
   "bgm": "docu_drone",                       // docu_drone | minimal_pad | editorial_pulse | cyber_grid
   "palette": { "accent": "#FF3B30", "highlight": "#FFD400", "cool": "#BFE6FF" },
   "grade": "natural",                        // default grade for scenes that set none
@@ -18,6 +18,9 @@
   "scenes": [ … ]
 }
 ```
+
+`audio` is left out unless the user asks for a different balance. Then:
+`"audio": { "musicGain": 0.2, "sfxGain": 1, "roomTone": 1 }` — these are the defaults; `0.5` halves a layer, `0` removes it.
 
 ## Time: the `at` value (scenes, overlays, `until`, `strikeAt`, events)
 
@@ -48,6 +51,7 @@ The first scene starts at 0 without `at`.
   "shade": [0.7, 0.8],          // darkness behind the top text / bottom captions
   "credit": true,               // force the on-screen credit on, or false to hide it
   "sfx": "shutter",             // sound on the cut; false for none; default whoosh
+  "label": "REPLICA",           // replaces the stand-in label text for this scene (stand-in pictures only)
   "custom": "drawMap",          // a function exported by custom.js draws this scene instead
   "overlays": [ … ] }
 ```
@@ -56,6 +60,8 @@ The first scene starts at 0 without `at`.
 - `card` is for small pictures (< 900 px), documents, portraits and anything that must be seen whole.
 - `xray`, `blue`, `noir` change what the picture claims. An X-ray *look* on an ordinary photo must be labelled
   as an illustration (a kicker chip is enough).
+- A picture picked with `--stand-in` shows its label at the bottom left in every scene; you cannot switch it off.
+- `plate` scenes put their text rows at mid-screen. Give a plate a headline, counter or checklist, not just chips.
 - Without `move`, scenes alternate push-in, pull-out and pans automatically.
 
 ## Overlays
@@ -71,15 +77,15 @@ small, shorten it.
 | `chip` | `text`, `row`, `dot` (colour) | a label, place, date, source |
 | `stamp` | `text`, `row`, `color`, `rot`, `strikeAt` | a verdict or reveal; lands with an impact sound. One or two per video. |
 | `counter` | `from`, `to`, `dur`, `text` (after the number), `prefix`, `suffix`, `format` (`number` / `plain` / `year`), `row` | a number growing; `year` shows BC for negative values |
-| `checklist` | `items: [{ "text", "at" }]`, `row` (first row) | a list that fills in as it is spoken, one row each |
+| `checklist` | `items: [{ "text", "at" }]`, `row` (first row), `size` | a list that fills in as it is spoken, one row each |
 | `pin` | `x`, `y` (position on the picture, 0–1), `label`, `color`, `radius`, `ring` | points at a detail; follows the camera move |
 
 Common fields: `at`, `until`, `dy` (nudge in pixels), `pos: "middle"` (place the rows at mid-screen),
 `sfx` (a sound name, or `false`).
 
-Automatic sounds: stamp → impact, counter → riser, chip → click, checklist → pop, pin → radar ping,
-headline → whoosh, scene cut → whoosh. Sounds closer than 0.55 s to the previous one are dropped, so the bed
-never gets busy. Available names: whoosh, chime, data_tick, glitch, pop, radar_ping, riser, shutter, click,
+Automatic sounds: stamp → impact, counter → riser, checklist → pop, pin → radar ping, scene cut → soft whoosh.
+Headlines and chips are silent unless you give them `"sfx"`. Automatic sounds closer than 1 s to the previous
+one are dropped, so the bed never gets busy. Available names: whoosh, chime, data_tick, glitch, pop, radar_ping, riser, shutter, click,
 keystroke, marker, paper_flip, sub_drop, impact.
 
 ## A complete, working example

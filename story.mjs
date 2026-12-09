@@ -5,8 +5,9 @@
 //   node story.mjs new <name> [--title "..."] [--script file.txt]
 //   node story.mjs narrate <name>                record the voice and time every word
 //   node story.mjs images search <name> "query" ["query 2" ...]
-//   node story.mjs images pick <name> "query" <number> <key>
-//   node story.mjs images add <name> <key> --file F --license "..." --author "..." --source-url "..."
+//   node story.mjs images pick <name> "query" <number> <key> --real | --stand-in ["LABEL"]
+//   node story.mjs images add <name> <key> --file F --license "..." --author "..." --source-url "..."   (+ --real | --stand-in)
+//   node story.mjs images mark <name> <key> --real | --stand-in ["LABEL"]
 //   node story.mjs images list <name>
 //   node story.mjs check <name>                  validate timings and layout, write out/preview.jpg
 //   node story.mjs build <name>                  everything in check, then render the MP4

@@ -11,7 +11,9 @@
     "height": 1707,
     "attribution_required": true,
     "note": "",
-    "credit_line": "Kleuske · CC BY 3.0"
+    "credit_line": "Kleuske · CC BY 3.0",
+    "shows": "real",
+    "label": ""
   },
   "vesuvius": {
     "file": "vesuvius.jpg",
@@ -25,7 +27,9 @@
     "height": 1298,
     "attribution_required": false,
     "note": "",
-    "credit_line": "Gary Todd from Xinzheng, China · public domain"
+    "credit_line": "Gary Todd from Xinzheng, China · public domain",
+    "shows": "real",
+    "label": ""
   },
   "street": {
     "file": "street.jpg",
@@ -39,7 +43,9 @@
     "height": 1600,
     "attribution_required": false,
     "note": "",
-    "credit_line": "Gary Todd from Xinzheng, China · public domain"
+    "credit_line": "Gary Todd from Xinzheng, China · public domain",
+    "shows": "real",
+    "label": ""
   },
   "sommer": {
     "file": "sommer.jpg",
@@ -53,7 +59,9 @@
     "height": 1752,
     "attribution_required": false,
     "note": "",
-    "credit_line": "Giorgio Sommer · public domain"
+    "credit_line": "Giorgio Sommer · public domain",
+    "shows": "real",
+    "label": ""
   },
   "dog": {
     "file": "dog.jpg",
@@ -67,7 +75,9 @@
     "height": 1600,
     "attribution_required": false,
     "note": "",
-    "credit_line": "Gary Todd from Xinzheng, China · public domain"
+    "credit_line": "Gary Todd from Xinzheng, China · public domain",
+    "shows": "real",
+    "label": ""
   },
   "ruins": {
     "file": "ruins.jpg",
@@ -81,6 +91,8 @@
     "height": 1600,
     "attribution_required": false,
     "note": "",
-    "credit_line": "Gary Todd from Xinzheng, China · public domain"
+    "credit_line": "Gary Todd from Xinzheng, China · public domain",
+    "shows": "real",
+    "label": ""
   }
 }

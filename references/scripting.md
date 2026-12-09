@@ -34,6 +34,16 @@
 - If experts disagree, the script says so in plain words. If nobody knows, that is the ending.
 - Do not change the user's meaning. List every edit you made, old → new, with the source.
 
+## Worth the viewer's time
+- The viewer leaves with one thing they can repeat to a friend: a number, a cause, a name, a "that is why".
+  Write that sentence first, then build the script towards it.
+- Specific beats vague: "1,500 degrees", "in 1748", "a baker's dog" — not "very hot", "long ago", "an animal".
+- Open a question in the first two sentences and answer it late. Do not answer it in the title.
+- Cut every sentence that neither moves the story nor sets up the payoff. Feelings are shown by facts, not by
+  telling the viewer what to feel ("heart-warming", "you won't believe").
+- If the honest version is less dramatic than the viral one, the honest version is the video: "what really
+  happened" is itself a hook.
+
 ## What keeps people watching
 - Something new on screen every 2–4 seconds (cut, headline, stamp, counter, pin).
 - The words and the picture agree at every moment.

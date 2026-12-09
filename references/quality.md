@@ -3,7 +3,8 @@
 Open the sheet and go through every frame. Fix anything that fails, then check again.
 
 **First 3 seconds**
-- Strongest picture of the video, subject obvious at phone size, a headline on screen by ~2 s.
+- Strongest picture of the video, bright, subject obvious at phone size, a headline on screen by ~2 s.
+- A viewer with the sound off understands what the video is about from this frame alone.
 
 **Every scene**
 - The picture shows what the caption under it is saying. No "close enough" pictures.
@@ -12,7 +13,10 @@ Open the sheet and go through every frame. Fix anything that fails, then check a
 - Headline is 1–4 words and adds something the caption does not.
 - Nothing overlaps: headline / chips / stamp / captions / credit.
 - Not too dark, not blown out; the grade suits the mood and does not mislead.
-- Replica, model, illustration, modern photo of an old place: labelled on screen.
+- Every picture that is not the actual subject carries the engine's stand-in label (bottom left). A missing
+  label means the picture was marked `--real` wrongly: fix it with `images mark`.
+- No frame is mostly empty: a plate holds a headline, counter or checklist at mid-screen, not two small labels.
+- Labels with a place, name or date are true of the picture they sit on.
 
 **Rhythm**
 - A cut or a new overlay at least every ~4 s. No scene under 1.2 s. Build warnings about long or short scenes fixed.
@@ -23,6 +27,7 @@ Open the sheet and go through every frame. Fix anything that fails, then check a
 - Last frame holds the question or payoff; not a blank or half-faded text.
 
 **Build output**
+- Every `WARNING` from `check` is fixed, or explained in the report.
 - `"ok": true`, 1080×1920, loudness near -14 LUFS, no silent stretches, no warnings left unexplained.
 - `out/credits.txt` lists every picture; it is pasted into `upload.md`.
 

@@ -47,7 +47,12 @@ If the user gave only a topic, research first (step 2), then write the script us
 ### 2. Fact-check the script — before anything is recorded
 Read `references/scripting.md` (section "Accuracy"). For every factual claim (dates, numbers, names, "first",
 "oldest", "only", causes) search the web and find a reliable source: museum, university, journal, encyclopedia,
-major news. Fill `research/facts.md`: claim · verdict (correct / corrected / uncertain / removed) · source URL.
+major news. Fill `research/facts.md`: claim · verdict (correct / corrected / uncertain / removed) · the full
+link (`https://…`) of the page you opened. A publication name without a link is not a source: `check` and
+`build` stop if the table is empty or holds no links.
+- The story itself cannot be confirmed (a viral post with no named people, place or date)? Stop and tell the
+  user before recording anything. Go on only if they agree; then the narration says it is unconfirmed, and
+  `story.json` gets `"notice": "UNVERIFIED STORY"`, which the engine keeps on screen for the whole video.
 - Wrong claim: fix the wording. Disputed or unknown: say so in the script ("probably", "one theory") or cut it.
 - Never invent a number, a quote or a detail to make the story better.
 - Tell the user about every change to their words, with the reason. Small fixes: make them and report.
@@ -70,8 +75,9 @@ running this again (the build refuses stale timings).
 ### 5. Plan the shots
 One picture idea per sentence or clause; a new scene every 2.5–6 s; never one still for more than ~8 s without
 an overlay landing. The picture must show what the words say at that moment; if no honest picture exists, plan a
-`plate` or `custom` scene instead of a loosely related photo. Mark every reconstruction, replica, illustration
-or stand-in as such on screen.
+`plate` or `custom` scene instead of a loosely related photo. Order of preference: a photo of the actual
+subject → a clearly related stand-in → a `plate` with a headline or counter. Generic stock (handshakes, office
+meetings, a random car) is the last resort and never opens the video.
 
 ### 6. Find and choose pictures
 Read `references/images.md`. Search all shots in ONE command so one look covers everything:
@@ -82,7 +88,13 @@ node story.mjs images search <name> "exact subject" "person name" "place" "mood 
 
 Keep each query to 2–3 words. Open the contact sheet it prints (`research/images/_all.jpg`) **and look at it**. Choose by eye (sharp, subject
 clear, survives a tall crop, ≥1000 px on the short side), then for each shot:
-`node story.mjs images pick <name> "<same query>" <number> <short-key>`.
+`node story.mjs images pick <name> "<same query>" <number> <short-key> --real` or `… --stand-in`.
+
+`--real` means the picture shows the actual person, place, object or event the script names. Anything else is
+`--stand-in` (stock photo, similar place, another vehicle, a replica: `--stand-in "REPLICA"`), and the engine
+then labels every scene that uses it; do not add your own "illustrative" chips. Read the source title the
+command prints: a photo titled "a hospital in the United States" is not the named hospital. When unsure,
+it is a stand-in. Change a mark later with `node story.mjs images mark <name> <key> --real | --stand-in`.
 Only pictures recorded in `img/credits.json` can be used; the build stops otherwise. Finish with
 `node story.mjs images list <name>` and look at `img/_sheet.jpg`: is every picture really what its scene claims?
 If you cannot view images in this session, tell the user: picture choice will be made from titles and
@@ -90,13 +102,17 @@ descriptions only, and they must check `img/_sheet.jpg` themselves.
 
 ### 7. Write `story.json`
 Read `references/story-schema.md`. Scenes start on a phrase (`"at": "Then X-rays"`); overlays land on the word
-they show. Keep on-screen text to 1–4 words, capitals, never a copy of the caption. Give the first 3 seconds the
-strongest picture and a headline.
+they show. Keep on-screen text to 1–4 words, capitals. Prefer what the captions cannot show: the number, the
+name, the date, the verdict. On-screen text states nothing that is not in the narration and in `facts.md`; a
+place or person label on a picture must be true of that picture. Give the first 3 seconds the brightest,
+clearest picture and a headline. Leave `audio` out of `story.json` unless the user asks for louder or quieter
+sound; write `custom.js` only for a scene `story.json` really uses.
 
 ### 8. Check, look, fix — repeat until clean
 `node story.mjs check <name>` (about 30 s). It prints the resolved timeline, stops on wrong phrases / missing
 pictures / text collisions, and writes `out/preview.jpg`. Open the preview and judge every frame with
-`references/quality.md`. Fix `story.json`, run again.
+`references/quality.md`. Fix `story.json`, run again. Every `WARNING` line is either fixed or named, with the
+reason it stays, in your final report.
 
 ### 9. Render and inspect
 `node story.mjs build <name>` (2–6 minutes; see the timeout note above). It must end with `"ok": true`;
@@ -117,6 +133,9 @@ uploading. Never upload, schedule or publish anything yourself unless asked.
 - No picture without a licence record. No NonCommercial / NoDerivatives pictures. No image-search grabs, no
   stock-site previews, no screenshots of films or other people's videos.
 - Real people: only pictures that are clearly of that person, and nothing that puts them in a false light.
+  A story about a named private person (above all a child or a patient) uses no stand-in person shown as them:
+  show places and objects, or a text plate.
+- A picture is never labelled with a place, person or date its source does not state.
 - No invented facts or statistics. Uncertainty is stated, not hidden.
 - Do not copy another creator's script or structure; write it fresh.
 - AI-generated or altered "realistic" imagery must be labelled on screen, and the upload needs the platform's

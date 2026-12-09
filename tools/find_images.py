@@ -159,7 +159,21 @@ def cmd_search(a):
                 dr.text((k * 1440 + 12, y + 6), f'"{q}"', fill=(255, 220, 0), font=sheet_font(40)); out.paste(im, (k * 1440, y + 56)); y += im.height + 56
         out.thumbnail((2600, 2600)); look = p / "research/images/_all.jpg"; out.save(look, quality=85)
     print(f"Look at the pictures before choosing: {look}")
-    print(f'Then: node story.mjs images pick {p.name} "<query>" <number> <key>')
+    print(f'Then: node story.mjs images pick {p.name} "<query>" <number> <key> --real | --stand-in')
+
+SHOWS_HELP = """Say what this picture is before it can be used:
+  --real                 it shows the actual person, place, object or event the script talks about
+  --stand-in             it only illustrates the idea (stock photo, a similar place, another car, another baby)
+  --stand-in "REPLICA"   the same, with your own short label (REPLICA, MODEL, ILLUSTRATION, SAME PLACE TODAY)
+A stand-in is labelled on screen automatically. When unsure, it is a stand-in."""
+
+def shows_of(a, meta=None):
+    if a.real and a.stand_in is not None: sys.exit("Use --real or --stand-in, not both.")
+    if not a.real and a.stand_in is None:
+        about = ""
+        if meta: about = f'\nThe source describes it as: "{meta.get("title", "")}"' + (f' — {clean(meta.get("description", ""))[:200]}' if meta.get("description") else "") + "\n"
+        sys.exit(about + SHOWS_HELP)
+    return ("real", "") if a.real else ("stand-in", (a.stand_in or "ILLUSTRATIVE PHOTO").upper()[:28])
 
 def save(p, name, data, meta):
     im = load_image(data)
@@ -170,15 +184,20 @@ def save(p, name, data, meta):
          "source": meta.get("source", ""), "source_url": meta.get("source_url", ""), "width": im.size[0], "height": im.size[1], "attribution_required": attr, "note": note}
     c["credit_line"] = credit_line(c)
     if meta.get("focus"): c["focus"] = meta["focus"]
+    c["shows"], c["label"] = meta["shows"]
+    if meta.get("description"): c["description"] = clean(meta["description"])[:240]
     cr = read_json(p / "img/credits.json", {}); cr[slug(name)] = c; write_json(p / "img/credits.json", cr)
     print(f"img/{f}  {im.size[0]}×{im.size[1]}  {c['credit_line']}" + (f"\n  note: {note}" if note else ""))
     if min(im.size) < 900: print("  WARNING: small picture. Use it in a 'card' layout, not full-screen, or find a larger one.")
+    if c["shows"] == "stand-in": print(f'  marked as a stand-in: every scene using it shows the label "{c["label"]}"')
+    else: print(f'  marked REAL. The source calls it: "{c["title"]}". If that is not the exact subject of the script, pick it again with --stand-in.')
 
 def cmd_pick(a):
     p = project(a.project); doc = read_json(p / "research/images" / f"{slug(a.query)}.json")
     if not doc: sys.exit("Run search for that query first")
     r = next((x for x in doc["results"] if x["n"] == a.number), None)
     if not r: sys.exit("No result with that number")
+    r["shows"] = shows_of(a, r)
     url = r["url"]
     if r.get("commons_title"):
         # Wikimedia serves anonymous tools only its standard thumbnail widths, not original files.
@@ -197,19 +216,27 @@ def cmd_add(a):
     if not ok and not a.user_owns_rights:
         sys.exit(f'Refused: "{a.license}" ({note}). If the user made this picture or holds written permission, pass --user-owns-rights and say so in --license.')
     data = pathlib.Path(a.file).read_bytes() if a.file else fetch(a.url, binary=True, timeout=90)
-    save(p, a.name, data, {"license": a.license, "author": a.author, "source_url": a.source_url or a.url or "", "source": a.source or "added by hand", "title": a.title or a.name})
+    save(p, a.name, data, {"shows": shows_of(a), "license": a.license, "author": a.author, "source_url": a.source_url or a.url or "", "source": a.source or "added by hand", "title": a.title or a.name})
+
+def cmd_mark(a):
+    """Change what an already chosen picture is recorded as."""
+    p = project(a.project); cr = read_json(p / "img/credits.json", {})
+    if a.name not in cr: sys.exit(f'No picture "{a.name}" in img/credits.json. Chosen pictures: {", ".join(cr) or "none"}')
+    cr[a.name]["shows"], cr[a.name]["label"] = shows_of(a, cr[a.name]); write_json(p / "img/credits.json", cr)
+    print(f'{a.name}: {cr[a.name]["shows"]}' + (f' — on-screen label "{cr[a.name]["label"]}"' if cr[a.name]["label"] else ""))
 
 def cmd_list(a):
     p = project(a.project); cr = read_json(p / "img/credits.json", {})
     if not cr: sys.exit("No pictures chosen yet")
     sheet([(p / "img" / c["file"], f"{k}  {c['width']}×{c['height']}", c["credit_line"]) for k, c in cr.items()], p / "img/_sheet.jpg")
-    for k, c in cr.items(): print(f"{k:<18} {c['width']}×{c['height']:<5} {c['credit_line']}  {c['source_url']}")
+    for k, c in cr.items(): print(f"{k:<18} {c['width']}×{c['height']:<5} {(c.get('shows') or 'NOT MARKED real / stand-in'):<9} {c['credit_line']}  {c['source_url']}\n{'':<18} source title: {c.get('title', '')[:90]}")
     print(p / "img/_sheet.jpg")
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 sub = ap.add_subparsers(dest="cmd", required=True)
 s = sub.add_parser("search"); s.add_argument("project"); s.add_argument("queries", nargs="+"); s.add_argument("--sources", default="commons,openverse"); s.add_argument("--n", type=int, default=16); s.set_defaults(f=cmd_search)
-s = sub.add_parser("pick"); s.add_argument("project"); s.add_argument("query"); s.add_argument("number", type=int); s.add_argument("name"); s.set_defaults(f=cmd_pick)
-s = sub.add_parser("add"); s.add_argument("project"); s.add_argument("name"); s.add_argument("--file"); s.add_argument("--url"); s.add_argument("--license", required=True); s.add_argument("--author", default=""); s.add_argument("--source-url", default=""); s.add_argument("--source", default=""); s.add_argument("--title", default=""); s.add_argument("--user-owns-rights", action="store_true"); s.set_defaults(f=cmd_add)
+s = sub.add_parser("pick"); s.add_argument("project"); s.add_argument("query"); s.add_argument("number", type=int); s.add_argument("name"); s.add_argument("--real", action="store_true"); s.add_argument("--stand-in", nargs="?", const="", default=None); s.set_defaults(f=cmd_pick)
+s = sub.add_parser("add"); s.add_argument("project"); s.add_argument("name"); s.add_argument("--file"); s.add_argument("--url"); s.add_argument("--license", required=True); s.add_argument("--author", default=""); s.add_argument("--source-url", default=""); s.add_argument("--source", default=""); s.add_argument("--title", default=""); s.add_argument("--user-owns-rights", action="store_true"); s.add_argument("--real", action="store_true"); s.add_argument("--stand-in", nargs="?", const="", default=None); s.set_defaults(f=cmd_add)
+s = sub.add_parser("mark"); s.add_argument("project"); s.add_argument("name"); s.add_argument("--real", action="store_true"); s.add_argument("--stand-in", nargs="?", const="", default=None); s.set_defaults(f=cmd_mark)
 s = sub.add_parser("list"); s.add_argument("project"); s.set_defaults(f=cmd_list)
 a = ap.parse_args(); a.f(a)

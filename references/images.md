@@ -31,9 +31,18 @@ recognisable private people can carry other rights even in a freely licensed pho
 centuries old are fine. When unsure, pick another picture. The licence shown by the tool is what the source
 site states; if the source page looks wrong (a film still marked "own work"), do not use it.
 
+## Real or stand-in
+Every picture is recorded as `--real` or `--stand-in` when it is picked. Real = the actual subject of the
+sentence (this object, this place, this person, this event). Stand-in = everything else, however close: another
+police car, a different hospital, a stock baby, the same street a century later, a replica or model. Stand-ins
+get an on-screen label from the engine (default `ILLUSTRATIVE PHOTO`; give your own with
+`--stand-in "REPLICA"`, `"MODEL"`, `"SAME PLACE TODAY"`, `"ILLUSTRATION"`). A video made mostly of stand-ins
+is weak: look harder for the real thing first, or tell the story with plates.
+
 ## Choosing
 Look at the contact sheet. A dark red tile means the preview failed to load, not that the picture is bad: the
 size and licence lines are still valid, but do not pick it blind; search again or choose a visible one.
+- The opening picture is bright, with one obvious subject. No night shots, fog or distant specks for scene 1.
 - Subject large and sharp; survives a tall crop (the frame keeps the middle third of a wide picture).
 - At least ~1000 px on the short side for full screen. Smaller: use `"layout": "card"`.
 - No watermarks, captions burnt into the picture, or museum labels across the subject.
@@ -42,6 +51,6 @@ size and licence lines are still valid, but do not pick it blind; search again o
   be fetched automatically; the tool prints the manual steps.
 
 ## Pictures from the user or found by hand
-`node story.mjs images add <name> <key> --file <path> --license "CC BY 4.0" --author "…" --source-url "…"`
+`node story.mjs images add <name> <key> --file <path> --license "CC BY 4.0" --author "…" --source-url "…" --real` (or `--stand-in`)
 For the user's own photographs: `--license "Own work, all rights held by the channel" --user-owns-rights`.
 Never record a licence you have not read on the source page.

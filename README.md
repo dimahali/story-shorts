@@ -86,6 +86,12 @@ In `projects/<name>/`:
 2. Read `research/facts.md` and look for UNCERTAIN or UNCHECKED.
 3. Paste the description from `upload.md` including the credits: crediting is a condition of the picture licences.
 
+## Built-in safeguards
+- **No sources, no video.** `check` and `build` stop unless `research/facts.md` lists the claims with links to the pages that confirm them.
+- **Stand-in pictures are labelled automatically.** Each picture is recorded as real or stand-in when it is chosen; stand-ins carry an on-screen label the agent cannot forget or remove.
+- **Unconfirmed stories say so.** `"notice": "UNVERIFIED STORY"` in `story.json` stays on screen for the whole video.
+- **Warnings for weak videos:** dark opening picture, no opening headline, near-empty frames, slow pace, unmarked pictures, unconfirmed claims.
+
 ## What works well, and what does not
 
 Good topics have real photographs: museum objects, places, space, historical people, animals, science.
@@ -111,7 +117,7 @@ Everything the agent does is a plain command, so you can run or repeat any step 
 node story.mjs new my-video --title "My title"
 node story.mjs narrate my-video
 node story.mjs images search my-video "first subject" "second subject"
-node story.mjs images pick my-video "first subject" 3 hero
+node story.mjs images pick my-video "first subject" 3 hero --real      # or --stand-in
 node story.mjs check my-video
 node story.mjs build my-video
 ```

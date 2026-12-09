@@ -40,7 +40,8 @@ const MOVES = [
   { from: { zoom: 1.12, dx: -0.07 }, to: { zoom: 1.12, dx: 0.07 } },
   { from: { zoom: 1.12, dx: 0.07 }, to: { zoom: 1.12, dx: -0.07 } },
 ];
-const AUTO_SFX = { stamp: ["impact", 0.85], counter: ["riser", 0.5], chip: ["click", 0.45], headline: ["whoosh", 0.4], pin: ["radar_ping", 0.5], checklist: ["pop", 0.55] };
+// Only moments that deserve a sound get one automatically; headlines and chips stay silent unless given "sfx".
+const AUTO_SFX = { stamp: ["impact", 0.85], counter: ["riser", 0.5], pin: ["radar_ping", 0.5], checklist: ["pop", 0.5] };
 
 const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
 
@@ -103,13 +104,15 @@ export async function runStory(custom = {}) {
     s.grade = typeof s.grade === "string" ? (GRADES[s.grade] || { filter: s.grade }) : (s.grade || GRADES[story.grade] || GRADES.natural);
     if (s.tint) s.grade = { ...s.grade, tint: s.tint };
     s.move = s.move || MOVES[i % MOVES.length];
-    if (i > 0 && s.sfx !== false) addEvent(s.t0, typeof s.sfx === "string" ? s.sfx : (s.cut === "flash" ? "shutter" : "whoosh"), 0.5, typeof s.sfx === "string");
+    if (i > 0 && s.sfx !== false) addEvent(s.t0, typeof s.sfx === "string" ? s.sfx : (s.cut === "flash" ? "shutter" : "whoosh"), 0.4, typeof s.sfx === "string");
     const ov = [];
     for (const raw of s.overlays || []) {
       if (raw.type === "checklist") {
-        (raw.items || []).forEach((it, k) => ov.push({ type: "chip", text: "✓  " + it.text, at: it.at, row: (raw.row ?? 1) + k, until: raw.until, _check: true, sfx: raw.sfx, _kind: "checklist" }));
+        (raw.items || []).forEach((it, k) => ov.push({ type: "chip", text: "✓  " + it.text, at: it.at, row: (raw.row ?? 1) + k, until: raw.until, pos: raw.pos, dy: raw.dy, size: raw.size ?? 56, _check: true, sfx: raw.sfx, _kind: "checklist" }));
       } else ov.push({ ...raw });
     }
+    // a text-only plate has no picture to leave room for: its rows sit at mid-screen unless the scene says otherwise
+    if ((s.layout || "photo") === "plate" && !s.custom && !ov.some((o) => o.pos)) ov.forEach((o) => { if (o.type !== "pin" && (o.row ?? 0) >= 0) o.pos = "middle"; });
     ov.forEach((o, k) => {
       o.t0 = resolve(o.at, s.t0, `${where} overlay ${k + 1} (${o.type})`);
       if (o.t0 < s.t0 - 0.2 || o.t0 > Math.min(s.t1, DUR)) report.warnings.push(`${where}: "${o.text || o.type}" is timed at ${o.t0.toFixed(1)}s, outside its scene (${s.t0.toFixed(1)}–${Math.min(s.t1, DUR).toFixed(1)}s)`);
@@ -126,14 +129,25 @@ export async function runStory(custom = {}) {
       if (o.sfx !== false) { const d = AUTO_SFX[o._kind || o.type]; if (typeof o.sfx === "string") addEvent(o.t0, o.sfx, o.gain ?? 0.7, true); else if (d) addEvent(o.t0, d[0], d[1], false); }
     });
     s.ov = ov;
+    const big = (o) => o.type === "headline" || o.type === "stamp" || o.type === "counter";
+    if (i === 0 && !ov.some((o) => big(o) && o.t0 < 2.5)) report.warnings.push("scene 1 has no headline, stamp or counter in the first 2.5 s: the opening needs one big line of text");
+    if ((s.layout || "photo") === "plate" && !s.custom && len > 4.5 && !ov.some(big)) report.warnings.push(`${where} is a text-only plate for ${len.toFixed(1)}s with only small labels: add a headline or counter, or use a picture`);
+    if (len > 10) report.warnings.push(`${where} stays on one picture for ${len.toFixed(1)}s: split it`);
     report.scenes.push({ n: i + 1, start: +s.t0.toFixed(2), end: +Math.min(s.t1, DUR).toFixed(2), image: s.image || s.custom || s.layout, overlays: ov.map((o) => `${o.t0.toFixed(1)}s ${o.type}: ${o.text || ""}`) });
   });
+  {
+    const lens = scenes.map((s) => Math.min(s.t1, DUR) - s.t0), mean = lens.reduce((a, b) => a + b, 0) / lens.length;
+    if (scenes.length > 2 && mean > 6.5) report.warnings.push(`scenes average ${mean.toFixed(1)}s each: aim for a new picture every 3–5 s`);
+    if (Object.keys(custom).length && !scenes.some((s) => s.custom)) report.warnings.push("custom.js exports scenes that story.json never uses");
+    const unmarked = [...new Set(scenes.map((s) => s.image).filter((k) => k && credits[k] && !credits[k].shows))];
+    if (unmarked.length) report.warnings.push(`pictures not marked real or stand-in: ${unmarked.join(", ")}. Mark each with: node story.mjs images mark <name> <key> --real | --stand-in`);
+  }
   for (const ev of story.events || []) addEvent(resolve(ev.at, 0, "events"), ev.sfx, ev.gain ?? 0.7, true);
   events.sort((a, b) => a.t - b.t);
   const kept = [];
   for (const ev of events) {                      // keep the sound bed from getting busy
     const last = kept[kept.length - 1];
-    if (!ev.forced && last && ev.t - last.t < 0.55) continue;
+    if (!ev.forced && last && ev.t - last.t < 1.0) continue;
     kept.push({ t: ev.t, sfx: ev.sfx, gain: ev.gain });
   }
 
@@ -309,15 +323,19 @@ export async function runStory(custom = {}) {
         if (o.type === "counter") { const q = IO(ramp(t, o.t0 + 0.1, o.dur || 2)); text = fmt(lerp(o.from ?? 0, o.to ?? 100, q), o) + (o.text ? " " + o.text : ""); if (q >= 1 && o.doneColor !== false) color = col(o.doneColor || "highlight"); }
         const pIn = ramp(t, o.t0, 0.3), size = headline(ctx, text, x, y, { size: (o.size || (o.row === 0 ? 112 : 92)) * L.k, color, alpha: al, scale: lerp(o.punch ? 1.3 : 1.06, 1, o.punch ? backOut(pIn) : E(pIn)) });
         if (o.strikeT != null && t >= o.strikeT) { ctx.save(); ctx.font = `800 ${size}px ${FONT}`; const w = ctx.measureText(text).width, q = E(ramp(t, o.strikeT, 0.3)); ctx.globalAlpha *= al; ctx.strokeStyle = P.accent; ctx.lineWidth = Math.max(8, size * 0.11); ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x - w / 2 - 12, y + size * 0.12); ctx.lineTo(x - w / 2 - 12 + (w + 24) * q, y - size * 0.12); ctx.stroke(); ctx.restore(); }
-      } else if (o.type === "chip") chip(ctx, o.text, x, y, { alpha: al, dot: o.dot ? col(o.dot) : null, size: o.size || (o.row === -1 ? 36 : 50), check: o._check });
+      } else if (o.type === "chip") chip(ctx, o.text, x, y, { alpha: al, dot: o.dot ? col(o.dot) : null, size: o.size || (o.row === -1 ? 38 : 50), check: o._check });
       else if (o.type === "stamp") {
         const c = col(o.color, P.accent); stamp(ctx, o.text, x, y, o.t0, t, { size: (o.size || 130) * L.k, rot: o.rot ?? -0.05, color: c, alpha: al });
         if (o.strikeT != null && t >= o.strikeT) { const q = E(ramp(t, o.strikeT, 0.3)), w = L.s.w * 0.62; ctx.save(); ctx.globalAlpha *= al; ctx.strokeStyle = P.accent; ctx.lineWidth = 14; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x - w / 2, y + 34); ctx.lineTo(x - w / 2 + w * q, y - 14); ctx.stroke(); ctx.restore(); }
       }
     }
     const cr = credits[s.image];
+    // Honesty labels are drawn by the engine, not left to the story file: a stand-in picture always says so.
+    const tag = [story.notice, cr && cr.shows === "stand-in" ? (typeof s.label === "string" && s.label.trim() ? s.label : cr.label || "ILLUSTRATIVE PHOTO") : null].filter(Boolean).join("  ·  ").toUpperCase();
+    const cy0 = L.P ? L.H * 0.83 : L.s.bottom - 8, tsz = fit(ctx, tag, 36 * L.k, 700, L.s.w - 60);
+    if (tag) st.drawChip(tag, L.s.left, L.P ? cy0 - tsz * 0.8 : cy0 - tsz * 2.6, { size: tsz, padX: tsz * 0.5, padY: tsz * 0.28, align: "left", color: "#fff", family: FONT, weight: 700, radius: 10, bg: "rgba(10,12,16,0.86)", border: "rgba(255,212,0,0.75)", dotColor: P.highlight });
     if (cr && s.credit !== false && (s.credit || cr.attribution_required)) {
-      st.drawText(`Photo: ${cr.credit_line}`.slice(0, 78), L.s.left, L.P ? L.H * 0.83 : L.s.bottom - 8, { size: 26 * L.k, weight: 600, family: FONT, color: "rgba(255,255,255,0.78)", align: "left", baseline: "middle", alpha: win(t, s.t0 + 0.3, Math.min(s.t1, DUR) - 0.1), role: "credit" });
+      st.drawText(`Photo: ${cr.credit_line}`.slice(0, 78), L.s.left, L.P && tag ? cy0 + tsz * 1.5 : cy0, { size: 26 * L.k, weight: 600, family: FONT, color: "rgba(255,255,255,0.78)", align: "left", baseline: "middle", alpha: win(t, s.t0 + 0.3, Math.min(s.t1, DUR) - 0.1), role: "credit" });
     }
   }
   const CAP = { size: 70, ...(story.captions || {}) };

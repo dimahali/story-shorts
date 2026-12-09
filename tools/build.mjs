@@ -39,9 +39,27 @@ if (!fs.existsSync(path.join(proj, "cues.json")) || !fs.existsSync(path.join(out
   if (have && have !== want) die("narration.txt changed after it was recorded. Run: node story.mjs narrate <name>");
 }
 json(path.join(proj, "story.json"));
+// The fact check is part of the video: no sources, no build.
+const factNotes = [];
+{
+  const f = path.join(proj, "research", "facts.md");
+  const rows = (fs.existsSync(f) ? text(f) : "").split(/\r?\n/).filter((l) => /^\s*\|/.test(l) && !/^\s*\|[\s:|-]+\|?\s*$/.test(l));
+  const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+  const vcol = rows.length ? cells(rows.shift()).findIndex((c) => /verdict|status/i.test(c)) : -1;      // judge a claim by its verdict cell, not by words in its notes
+  const verdict = (l) => (vcol >= 0 ? cells(l)[vcol] || "" : l);
+  const isUrl = (l) => /https?:\/\/\S+\.\S+/.test(l), open = (l) => /unchecked|unverified|uncertain|disputed|not confirmed|unconfirmed/i.test(verdict(l));
+  if (!rows.length) die("research/facts.md has no claims in its table. Fact-check the script first (AGENTS.md step 2): one row per claim, with the web address of the source.");
+  const bare = rows.filter((l) => !isUrl(l) && !/unchecked|removed/i.test(verdict(l)));
+  if (!rows.some(isUrl) && bare.length) die("research/facts.md names no web address. Every checked claim needs the full link (https://…) of the page that confirms it, so the user can re-check it. A publication name alone is not a source.");
+  if (bare.length) factNotes.push(`${bare.length} claim(s) in research/facts.md have no source link (https://…): ` + bare.slice(0, 4).map((l) => '"' + l.split("|").map((c) => c.trim()).filter((c) => c.length > 3)[0]?.slice(0, 50) + '"').join(", "));
+  const unsure = rows.filter(open);
+  if (unsure.length) factNotes.push(`${unsure.length} claim(s) are not confirmed. The narration must say so in plain words and upload.md must repeat it. If the story itself is unconfirmed, set "notice": "UNVERIFIED STORY" in story.json`);
+}
 const py = (code, ...a) => execFileSync(PY, ["-c", code, ...a], { cwd: path.join(HOME, "tools"), encoding: "utf8" });
 const SHEET = "import sys,json\nfrom _common import sheet\nitems=json.loads(sys.argv[1]); sheet([tuple(i) for i in items], sys.argv[2], cols=int(sys.argv[3]), cell=270, label_h=60)";
 
+const cr0 = fs.existsSync(path.join(proj, "img", "credits.json")) ? json(path.join(proj, "img", "credits.json")) : {};
+const LUMA_OPEN = 40, LUMA_ANY = 20;
 const browser = await launchHeadlessBrowser();
 try {
   // 1. Load the page, read the resolved timeline, stop on any mistake in story.json.
@@ -59,6 +77,16 @@ try {
   if (!rep) die("the page did not start (is the kit link in place?)");
   console.log("TIMELINE");
   for (const s of rep.scenes) { console.log(`  scene ${s.n}  ${s.start.toFixed(1)}–${s.end.toFixed(1)}s  ${s.image}`); for (const o of s.overlays) console.log(`      ${o}`); }
+  rep.warnings.push(...factNotes);
+  // how bright is each picture scene? (a near-black opening loses the viewer before the first word)
+  for (const s of rep.scenes) {
+    if (!cr0[s.image]) continue;
+    await page.evaluate((x) => window.seekTo(x), Math.min(s.end - 0.05, s.start + 0.9));
+    s.luma = await page.evaluate(() => { const c = document.querySelector("canvas"), o = document.createElement("canvas"); o.width = 54; o.height = 96; const g = o.getContext("2d"); g.drawImage(c, 0, 0, 54, 96); const d = g.getImageData(0, 14, 54, 52).data; let v = 0; for (let i = 0; i < d.length; i += 4) v += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; return v / (d.length / 4); });
+    if (s.n === 1 && s.luma < LUMA_OPEN) rep.warnings.push(`scene 1 is very dark (brightness ${s.luma.toFixed(0)} of 255): open on a bright picture with a clear subject`);
+    else if (s.luma < LUMA_ANY) rep.warnings.push(`scene ${s.n} is almost black (brightness ${s.luma.toFixed(0)} of 255): use a lighter grade, a lower "shade", or another picture`);
+  }
+  if (process.env.STORY_DEBUG) console.log("  brightness per scene: " + rep.scenes.map((s) => s.luma == null ? "-" : s.luma.toFixed(0)).join(" "));
   for (const w of rep.warnings) console.log("  WARNING: " + w);
   if (rep.errors.length) die(rep.errors.map((e) => "\n  ✗ " + e).join(""));
   const meta = await page.evaluate(() => ({ ...window.EXPLAINER_META }));
