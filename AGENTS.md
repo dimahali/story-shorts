@@ -43,6 +43,9 @@ background and read `projects/<name>/out/build.log` when it ends; the last lines
 ### 1. Start the project
 `node story.mjs new <short-name> --title "…"`, then put the script in `projects/<short-name>/narration.txt`.
 If the user gave only a topic, research first (step 2), then write the script using `references/scripting.md`.
+**Pictures given with the script** (files, a folder, images pasted into the chat) go in right away, before any
+search: `node story.mjs images supplied <short-name> <file-or-folder> …` (collages: one `--crop` per panel).
+They are used as given, without a licence check: the rights are the user's decision. See `references/images.md`.
 
 ### 2. Fact-check the script — before anything is recorded
 Read `references/scripting.md` (section "Accuracy"). For every factual claim (dates, numbers, names, "first",
@@ -60,9 +63,12 @@ link (`https://…`) of the page you opened. A publication name without a link i
 - No web access in this session? Say so, mark every claim "unchecked" in `facts.md`, and tell the user the
   video must not be published until someone checks them.
 
-### 3. Tighten the script
-Apply `references/scripting.md`: hook in the first sentence, short spoken sentences, a payoff or open question
-at the end, 80–160 words. Mark the delivery: a blank line between thoughts, `[pause]` before a reveal or after a
+### 3. Write the hook, then tighten the script
+The hook decides whether the video is watched at all (Shorts are ranked on viewers who stay instead of
+swiping; aim for 70%+). Read "The hook decides everything" in `references/scripting.md`, write **three**
+hooks, keep the strongest (finished by ~3 s, no greeting / background / disclaimer first), and list the other
+two in your report. Then: short spoken sentences, a new beat every 2–3 s, framing lines only after the hook,
+the payoff in the last 5 s and a last line that loops to the first, 80–130 words (30–50 s). Mark the delivery: a blank line between thoughts, `[pause]` before a reveal or after a
 question. Write numbers the way they should be SHOWN ("5,300 years"); fix odd pronunciations with `"pronounce"`
 in story.json.
 
@@ -80,7 +86,8 @@ subject → a clearly related stand-in → a `plate` with a headline or counter.
 meetings, a random car) is the last resort and never opens the video.
 
 ### 6. Find and choose pictures
-Read `references/images.md`. Search all shots in ONE command so one look covers everything:
+Read `references/images.md`. Pictures the user supplied are already in (step 1): build around them, and give
+the strongest one the first frame. Search only for the shots still missing, all in ONE command so one look covers everything:
 
 ```
 node story.mjs images search <name> "exact subject" "person name" "place" "mood or stand-in"
@@ -124,17 +131,20 @@ of `out/credits.txt`, then 3–5 hashtags incl. #shorts), a pinned comment that 
 description are a licence requirement, not decoration.
 
 ### 11. Report honestly
-Give the user: the MP4 path, what was changed in their script and why, each "uncertain" or "unchecked" fact, each
-picture that is a stand-in, any ShareAlike pictures used, and the limits of your own check: you inspected still
+Give the user: the MP4 path, the hook you chose and the two alternatives, what was changed in their script and why, each "uncertain" or "unchecked" fact, each
+picture that is a stand-in, any ShareAlike pictures used, the supplied pictures (rights not checked by you), and the limits of your own check: you inspected still
 frames and loudness numbers; you did not watch playback or listen to the voice. Ask them to watch it once before
 uploading. Never upload, schedule or publish anything yourself unless asked.
 
 ## Rules that do not bend
-- No picture without a licence record. No NonCommercial / NoDerivatives pictures. No image-search grabs, no
-  stock-site previews, no screenshots of films or other people's videos.
-- Real people: only pictures that are clearly of that person, and nothing that puts them in a false light.
-  A story about a named private person (above all a child or a patient) uses no stand-in person shown as them:
-  show places and objects, or a text plate.
+- Pictures **you** find: no picture without a licence record. No NonCommercial / NoDerivatives pictures. No
+  image-search grabs, no stock-site previews, no screenshots of films or other people's videos.
+- Pictures **the user supplies** are used as given, recorded with `images supplied`. Never refuse or replace
+  them over licence or credit; the user knows what they are doing. If one looks unrelated to the story, say so
+  in one line of the report, and still use it unless the user says otherwise.
+- Real people you choose pictures for: only pictures that are clearly of that person, and nothing that puts
+  them in a false light. A story about a named private person (above all a child or a patient) gets no
+  searched stand-in person shown as them: show places and objects, a text plate, or the user's own pictures.
 - A picture is never labelled with a place, person or date its source does not state.
 - No invented facts or statistics. Uncertainty is stated, not hidden.
 - Do not copy another creator's script or structure; write it fresh.

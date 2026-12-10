@@ -61,9 +61,9 @@ If your agent does not pick up the instructions on its own, start your message w
 
 | You can say | Default |
 |---|---|
-| Length ("about 45 seconds") | 30–60 seconds |
+| Length ("about 45 seconds") | 30–50 seconds (the hook is written first and checked) |
 | "Do not change my wording" | wrong facts are fixed and every change is listed |
-| Your own pictures (file paths) | the agent finds free-licence pictures |
+| Your own pictures (file paths, a folder, or images pasted into the chat) | used as given, no licence asked; the agent finds free-licence pictures for the remaining shots |
 | Music: `docu_drone`, `minimal_pad`, `editorial_pulse`, `cyber_grid` | `docu_drone` |
 | "Quieter music", "fewer sound effects", "no music" | soft music and effects under the voice |
 | A different voice, e.g. `en-GB-RyanNeural` | `en-US-AndrewMultilingualNeural` |

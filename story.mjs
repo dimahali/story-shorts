@@ -7,6 +7,7 @@
 //   node story.mjs images search <name> "query" ["query 2" ...]
 //   node story.mjs images pick <name> "query" <number> <key> --real | --stand-in ["LABEL"]
 //   node story.mjs images add <name> <key> --file F --license "..." --author "..." --source-url "..."   (+ --real | --stand-in)
+//   node story.mjs images supplied <name> <file-or-folder> [...] [--crop x0,y0,x1,y1] [--key K]   pictures the user gave: used as given
 //   node story.mjs images mark <name> <key> --real | --stand-in ["LABEL"]
 //   node story.mjs images list <name>
 //   node story.mjs check <name>                  validate timings and layout, write out/preview.jpg
@@ -22,6 +23,8 @@ const START = process.cwd();
 const [cmd, ...rest] = process.argv.slice(2);
 // file arguments are given relative to where the user stands, while the tools run from the repository folder
 for (let i = 0; i < rest.length - 1; i++) if (rest[i] === "--script" || rest[i] === "--file") rest[i + 1] = path.resolve(START, rest[i + 1]);
+// images supplied <name> <file-or-folder> ...: the paths are positional
+if (cmd === "images" && rest[0] === "supplied") for (let i = 2; i < rest.length && !rest[i].startsWith("--"); i++) rest[i] = path.resolve(START, rest[i]);
 const run = (bin, args, opts = {}) => spawnSync(bin, args, { stdio: "inherit", cwd: HOME, ...opts });
 const quiet = (bin, args) => spawnSync(bin, args, { encoding: "utf8", cwd: HOME });
 const fail = (m) => { console.error("\n✗ " + m); process.exit(1); };

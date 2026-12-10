@@ -77,7 +77,34 @@ try {
   if (!rep) die("the page did not start (is the kit link in place?)");
   console.log("TIMELINE");
   for (const s of rep.scenes) { console.log(`  scene ${s.n}  ${s.start.toFixed(1)}–${s.end.toFixed(1)}s  ${s.image}`); for (const o of s.overlays) console.log(`      ${o}`); }
+  const meta = await page.evaluate(() => ({ ...window.EXPLAINER_META }));
   rep.warnings.push(...factNotes);
+  // Hook and retention: viewers decide in the first 1–3 s whether to swipe. These are the measurable parts.
+  {
+    const cues = json(path.join(proj, "cues.json")), sents = cues.sentences || [], words = cues.words || [];
+    const hookW = [], s1 = sents[0], s2 = sents[1];
+    if (s1) {
+      const n1 = s1.text.split(/\s+/).length;
+      if (s1.end > 3.2) hookW.push(`HOOK: the first sentence runs until ${s1.end.toFixed(1)}s (${n1} words). Land the hook by ~3 s: 4–12 words, cut everything else to sentence two`);
+      if (s1.t > 0.4) hookW.push(`HOOK: the voice starts at ${s1.t.toFixed(1)}s. Start speaking at once; silence at the start is a swipe`);
+      if (/^\s*(hi|hello|hey|welcome|did you know|have you ever|in this video|today,? (we|i)|so,|let me tell|this is the story of|once upon)/i.test(s1.text))
+        hookW.push(`HOOK: the first sentence opens with a warm-up ("${s1.text.slice(0, 40)}…"). Open on the most surprising concrete fact or the outcome instead`);
+    }
+    const early = sents.filter((s) => s.t < 4.5).map((s) => s.text).join(" ");
+    if (/\b(confirm|verif|viral|quora|reddit|shared online|allegedly|disclaimer|according to)\w*/i.test(early))
+      hookW.push("HOOK: framing or source talk (viral / unconfirmed / Quora …) is spoken in the first 4.5 s. Keep the hook first; put one short framing line after it (the UNVERIFIED tag stays on screen anyway)");
+    if (s1 && s2 && s2.t - s1.end > 1.0) hookW.push(`HOOK: ${(s2.t - s1.end).toFixed(1)}s pause between the first two sentences. Keep the opening tight: no [pause] before sentence three`);
+    // longest stretch with nothing new on screen (no cut, no overlay landing)
+    const beats = [0, ...rep.scenes.flatMap((s) => [s.start, ...s.overlays.map((o) => parseFloat(o))]), meta.duration].filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+    let gap = 0, gapAt = 0; for (let i = 1; i < beats.length; i++) if (beats[i] - beats[i - 1] > gap) { gap = beats[i] - beats[i - 1]; gapAt = beats[i - 1]; }
+    if (gap > 4.5) hookW.push(`RETENTION: nothing new appears on screen for ${gap.toFixed(1)}s from ${gapAt.toFixed(1)}s. Add a cut or an overlay every 2–4 s`);
+    const dur = meta.duration;
+    if (dur > 58) hookW.push(`RETENTION: the video is ${dur.toFixed(0)}s. Completion falls with length: aim for 30–50 s; cut a beat`);
+    const last = sents[sents.length - 1];
+    if (last && words.length && dur - last.end > 3.2) hookW.push(`RETENTION: ${(dur - last.end).toFixed(1)}s after the last word. End on the payoff and let it loop (tail ≤ 1.5 s)`);
+    console.log(`HOOK  first sentence ${s1 ? s1.t.toFixed(1) + "–" + s1.end.toFixed(1) + "s" : "?"} · first big text ${(rep.scenes[0]?.overlays.map((o) => parseFloat(o)).sort((a, b) => a - b)[0] ?? NaN).toFixed(1)}s · longest quiet stretch ${gap.toFixed(1)}s · length ${dur.toFixed(0)}s`);
+    rep.warnings.push(...hookW);
+  }
   // how bright is each picture scene? (a near-black opening loses the viewer before the first word)
   for (const s of rep.scenes) {
     if (!cr0[s.image]) continue;
@@ -89,7 +116,6 @@ try {
   if (process.env.STORY_DEBUG) console.log("  brightness per scene: " + rep.scenes.map((s) => s.luma == null ? "-" : s.luma.toFixed(0)).join(" "));
   for (const w of rep.warnings) console.log("  WARNING: " + w);
   if (rep.errors.length) die(rep.errors.map((e) => "\n  ✗ " + e).join(""));
-  const meta = await page.evaluate(() => ({ ...window.EXPLAINER_META }));
 
   // 2. Preview sheet: two frames per scene plus the moment after each overlay lands.
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "story-"));
@@ -139,7 +165,10 @@ try {
   // credits for the description
   const cr = json(path.join(proj, "img", "credits.json")), story = json(path.join(proj, "story.json"));
   const used = [...new Set(story.scenes.map((s) => s.image).filter(Boolean))];
-  fs.writeFileSync(path.join(out, "credits.txt"), "Image credits\n" + used.map((k) => `- ${cr[k].title || k}: ${cr[k].author || "unknown author"}, ${cr[k].license}${cr[k].source_url ? ", " + cr[k].source_url : ""}`).join("\n") + "\n");
+  // pictures the user supplied are listed only when the user gave a credit for them
+  const line = (k) => cr[k].user_supplied ? (cr[k].author ? `- ${cr[k].title || k}: ${cr[k].author}${cr[k].source_url ? ", " + cr[k].source_url : ""}` : null)
+    : `- ${cr[k].title || k}: ${cr[k].author || "unknown author"}, ${cr[k].license}${cr[k].source_url ? ", " + cr[k].source_url : ""}`;
+  fs.writeFileSync(path.join(out, "credits.txt"), "Image credits\n" + used.map(line).filter(Boolean).join("\n") + "\n");
   fs.rmSync(tmp, { recursive: true, force: true });
   const problems = [];
   if (!/1080,1920|1920,1080/.test(spec)) problems.push("unexpected frame size");

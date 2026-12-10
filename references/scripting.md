@@ -1,7 +1,34 @@
 # The script
 
-## Shape (30–60 s, 80–160 words)
-1. **Hook — first sentence, under 3 seconds.** A concrete, surprising statement about a thing the viewer can
+## The hook decides everything
+Shorts are ranked largely on how many viewers stay instead of swiping. Aim for 70%+ "viewed vs swiped away":
+that is won or lost in the first 1–3 seconds. Write the hook before the rest of the script.
+
+1. **Write three hooks, keep the strongest.** Read each in your head at speaking speed; it must be over by ~3 s
+   (4–12 words). Tell the user which one you chose; list the other two in your report so they can swap.
+2. **Hook patterns that hold viewers:**
+   - *Outcome first, story second:* "One night, he saved her. Four years later, she saved him."
+   - *Contradiction:* "This lump of corroded bronze is a computer."
+   - *A number that should not be possible:* "She survived 11 days alone in the jungle. She was 17."
+   - *Stakes in the viewer's own terms:* "Your phone has more power than the Apollo computer. By a million."
+   - *An open question you answer only at the end:* "Why did a stranger's sentence stay with her for 35 years?"
+3. **Never open with:** a greeting, "Did you know", "In this video", "Have you ever", the title read out,
+   background ("In 1912, in a small village…"), or a disclaimer / source line ("This viral story…").
+4. **Sentence two raises the stakes or opens the loop.** Framing lines (unconfirmed, source) come after it,
+   in one short sentence, never in the first ~4.5 s. The on-screen UNVERIFIED tag already does the rest.
+   Attribution inside the story ("a husband says", "as the story goes") counts as saying it is unconfirmed.
+5. **The first frame is the hook in pictures:** the brightest, most striking image of the set, with the hook
+   as a 2–4 word headline on screen by 0.5 s. No title card, no fade-in from black, voice from the first frame.
+6. **Hold them after the hook:** something new on screen every 2–3 s; save the payoff for the last 5 s; the
+   last line should loop back to the first ("Would you have stopped the truck?" over the opening truck).
+7. **Length:** 30–50 s is the sweet spot. Over 58 s, cut a beat: every extra second lowers completion.
+8. **Title = the hook's promise, not its answer.** Do not reveal the payoff in the title.
+
+`check` measures the parts it can (first sentence by ~3 s, voice starts at once, no framing in the first
+4.5 s, nothing static for > 4.5 s, length, tail) and prints them as `HOOK` / `RETENTION` warnings. Fix them.
+
+## Shape (30–50 s, 80–130 words)
+1. **Hook — first sentence, under 3 seconds** (see above). A concrete, surprising statement about a thing the viewer can
    see: "This lump of corroded bronze is a computer." Not a greeting, not "Did you know", not the title read out.
 2. **Stakes — second sentence.** Why it is strange or matters: "And it is two thousand years old."
 3. **Story beats.** One fact per sentence, in the order a person would discover them. Each beat should make

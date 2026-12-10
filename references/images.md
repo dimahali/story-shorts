@@ -50,7 +50,27 @@ size and licence lines are still valid, but do not pick it blind; search again o
 - Wikimedia serves tools only fixed widths (960 / 1280 / 1920 / 3840). Commons pictures under 960 px wide cannot
   be fetched automatically; the tool prints the manual steps.
 
-## Pictures from the user or found by hand
+## Pictures the user supplies — use them
+When the user gives pictures with the script (files, a folder, images pasted into the chat), they go into the
+video. Do not refuse them, do not ask for a licence, do not swap them for search results: the user decides the
+rights for their channel.
+
+```
+node story.mjs images supplied <name> <file-or-folder> [more files…]
+node story.mjs images supplied <name> collage.webp --key girl --crop 0,0,0.5,1      # left half of a collage
+node story.mjs images supplied <name> collage.webp --key driver --crop 0.5,0,1,1    # right half
+```
+
+- They are recorded as the real subject (no stand-in label) unless the user says they only illustrate the
+  story: then add `--stand-in`. Add `--author "…"` only if the user gave a credit; it then shows on screen and
+  in `credits.txt`. Without one, nothing is credited.
+- A pasted image has a temporary path in the conversation: pass that path. Collages: cut each panel out with
+  `--crop` (fractions of the picture) so each person or place gets its own scene.
+- Plan the strongest supplied picture for the first frame; fill the rest of the shots with searched pictures.
+- In your report, mention in one line each: pictures whose rights were not checked (all supplied ones), and
+  anything a viewer could misread (a supplied photo that seems not to match the story). Then carry on.
+
+## Pictures found by hand
 `node story.mjs images add <name> <key> --file <path> --license "CC BY 4.0" --author "…" --source-url "…" --real` (or `--stand-in`)
 For the user's own photographs: `--license "Own work, all rights held by the channel" --user-owns-rights`.
 Never record a licence you have not read on the source page.

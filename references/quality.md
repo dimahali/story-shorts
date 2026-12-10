@@ -2,8 +2,10 @@
 
 Open the sheet and go through every frame. Fix anything that fails, then check again.
 
-**First 3 seconds**
-- Strongest picture of the video, bright, subject obvious at phone size, a headline on screen by ~2 s.
+**First 3 seconds (the hook — see references/scripting.md)**
+- Strongest picture of the video, bright, subject obvious at phone size, a headline on screen by 0.5 s.
+- The hook sentence is finished by ~3 s; no greeting, background or disclaimer before it.
+- No `HOOK` or `RETENTION` warnings left from `check`.
 - A viewer with the sound off understands what the video is about from this frame alone.
 
 **Every scene**
@@ -19,7 +21,7 @@ Open the sheet and go through every frame. Fix anything that fails, then check a
 - Labels with a place, name or date are true of the picture they sit on.
 
 **Rhythm**
-- A cut or a new overlay at least every ~4 s. No scene under 1.2 s. Build warnings about long or short scenes fixed.
+- A cut or a new overlay every 2–3 s, never more than 4.5 s without one. No scene under 1.2 s. Build warnings about long or short scenes fixed.
 - Overlays land on their word (compare the timeline print-out with the sentence times from the `narrate` command).
 - At most two stamps; counters only for numbers that matter.
 

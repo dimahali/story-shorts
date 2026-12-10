@@ -7,10 +7,14 @@
   pick    <project> <query> <number> <name> [--focus 0.5,0.4]
           -> downloads it to img/<name>.jpg and records author, licence and source in img/credits.json
   add     <project> <name> --file F | --url U  --license "CC BY 4.0" --author "..." --source-url "..."
-          -> for a picture the user supplied or one found by hand. The licence is required.
+          -> for a picture found by hand. The licence is required (unless --user-supplied).
+  supplied <project> <file-or-folder> [...] [--key K] [--crop x0,y0,x1,y1] [--stand-in "LABEL"] [--author ".."]
+          -> pictures the USER gave with the script. Used as given: no licence is asked for (the rights are the
+             user's call). Marked as the real subject unless --stand-in. --crop takes fractions (0–1) of the
+             picture, e.g. --crop 0,0,0.5,1 keeps the left half of a side-by-side collage.
   list    <project>   -> img/_sheet.jpg of everything chosen, plus the credit lines
 
-Only public-domain, CC0, CC BY and CC BY-SA pictures are accepted. NonCommercial (NC) and NoDerivatives (ND)
+Pictures the tool finds itself: only public-domain, CC0, CC BY and CC BY-SA are accepted. NonCommercial (NC) and NoDerivatives (ND)
 licences are refused: the first forbids a monetised channel, the second forbids cropping and grading."""
 import argparse, html, io, json, pathlib, re, sys, time, urllib.parse, urllib.request
 from _common import project, read_json, write_json, slug, sheet, ssl_context
@@ -177,19 +181,25 @@ def shows_of(a, meta=None):
 
 def save(p, name, data, meta):
     im = load_image(data)
+    if meta.get("crop"):
+        x0, y0, x1, y1 = meta["crop"]; W, H = im.size
+        im = im.crop((round(x0 * W), round(y0 * H), round(x1 * W), round(y1 * H)))
     if max(im.size) > 2400: im.thumbnail((2400, 2400))
     f = f"{slug(name)}.jpg"; im.save(p / "img" / f, quality=91)
     ok, attr, note = classify(meta["license"])
+    if meta.get("user_supplied"): attr, note = bool(meta.get("author")), ""     # credited on screen only if the user named a credit
     c = {"file": f, "title": meta.get("title", ""), "author": meta.get("author", ""), "license": meta["license"], "license_url": meta.get("license_url", ""),
          "source": meta.get("source", ""), "source_url": meta.get("source_url", ""), "width": im.size[0], "height": im.size[1], "attribution_required": attr, "note": note}
     c["credit_line"] = credit_line(c)
     if meta.get("focus"): c["focus"] = meta["focus"]
     c["shows"], c["label"] = meta["shows"]
+    if meta.get("user_supplied"): c["user_supplied"] = True
     if meta.get("description"): c["description"] = clean(meta["description"])[:240]
     cr = read_json(p / "img/credits.json", {}); cr[slug(name)] = c; write_json(p / "img/credits.json", cr)
-    print(f"img/{f}  {im.size[0]}×{im.size[1]}  {c['credit_line']}" + (f"\n  note: {note}" if note else ""))
+    print(f"img/{f}  {im.size[0]}×{im.size[1]}  " + ("supplied by the user" if c.get("user_supplied") else c['credit_line']) + (f"\n  note: {note}" if note else ""))
     if min(im.size) < 900: print("  WARNING: small picture. Use it in a 'card' layout, not full-screen, or find a larger one.")
     if c["shows"] == "stand-in": print(f'  marked as a stand-in: every scene using it shows the label "{c["label"]}"')
+    elif c.get("user_supplied"): print("  marked REAL (supplied with the script). Pass --stand-in if the user says it only illustrates the story.")
     else: print(f'  marked REAL. The source calls it: "{c["title"]}". If that is not the exact subject of the script, pick it again with --stand-in.')
 
 def cmd_pick(a):
@@ -212,11 +222,53 @@ def cmd_pick(a):
 
 def cmd_add(a):
     p = project(a.project)
+    if a.user_supplied:
+        if not (a.real or a.stand_in is not None): a.real = True
+        data = pathlib.Path(a.file).read_bytes() if a.file else fetch(a.url, binary=True, timeout=90)
+        return save(p, a.name, data, {"shows": shows_of(a), "license": a.license or "Supplied by the user", "author": a.author, "source_url": a.source_url or a.url or "",
+                                      "source": "supplied by the user", "title": a.title or a.name, "user_supplied": True, "crop": parse_crop(a.crop)})
+    if not a.license: sys.exit("--license is required (or --user-supplied for a picture the user gave with the script)")
     ok, attr, note = classify(a.license)
     if not ok and not a.user_owns_rights:
         sys.exit(f'Refused: "{a.license}" ({note}). If the user made this picture or holds written permission, pass --user-owns-rights and say so in --license.')
     data = pathlib.Path(a.file).read_bytes() if a.file else fetch(a.url, binary=True, timeout=90)
     save(p, a.name, data, {"shows": shows_of(a), "license": a.license, "author": a.author, "source_url": a.source_url or a.url or "", "source": a.source or "added by hand", "title": a.title or a.name})
+
+IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".heic", ".avif"}
+
+def parse_crop(v):
+    if not v: return None
+    try:
+        x0, y0, x1, y1 = (float(x) for x in v.split(","))
+    except ValueError:
+        sys.exit("--crop takes four fractions: x0,y0,x1,y1 (e.g. 0,0,0.5,1 for the left half)")
+    if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1): sys.exit("--crop values must be fractions from 0 to 1, with x0 < x1 and y0 < y1")
+    return (x0, y0, x1, y1)
+
+def cmd_supplied(a):
+    """Pictures the user handed over with the script: use them as given."""
+    p = project(a.project); files = []
+    for x in a.paths:
+        q = pathlib.Path(x).expanduser()
+        if q.is_dir(): files += sorted(f for f in q.iterdir() if f.suffix.lower() in IMG_EXT)
+        elif q.is_file(): files.append(q)
+        else: sys.exit(f"Not found: {x}")
+    if not files: sys.exit("No picture files found in what was given")
+    if a.key and len(files) > 1: sys.exit("--key names one picture; give one file, or leave --key out to name them after their files")
+    cr = read_json(p / "img/credits.json", {})
+    if not (a.real or a.stand_in is not None): a.real = True
+    for f in files:
+        key = slug(a.key or f.stem) or "supplied"
+        if not a.key:
+            base, i = key, 2
+            while key in cr: key, i = f"{base}-{i}", i + 1
+        try:
+            save(p, key, f.read_bytes(), {"shows": shows_of(a), "license": "Supplied by the user", "author": a.author, "source_url": a.source_url,
+                                          "source": "supplied by the user", "title": a.title or f.name, "user_supplied": True, "crop": parse_crop(a.crop)})
+        except Exception as e:
+            sys.exit(f"{f.name}: could not be read as a picture ({e}). Convert it to JPG or PNG and run again.")
+        cr = read_json(p / "img/credits.json", {})
+    print(f"Use the keys above in story.json. Look at them with: node story.mjs images list {p.name}")
 
 def cmd_mark(a):
     """Change what an already chosen picture is recorded as."""
@@ -236,7 +288,8 @@ ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDe
 sub = ap.add_subparsers(dest="cmd", required=True)
 s = sub.add_parser("search"); s.add_argument("project"); s.add_argument("queries", nargs="+"); s.add_argument("--sources", default="commons,openverse"); s.add_argument("--n", type=int, default=16); s.set_defaults(f=cmd_search)
 s = sub.add_parser("pick"); s.add_argument("project"); s.add_argument("query"); s.add_argument("number", type=int); s.add_argument("name"); s.add_argument("--real", action="store_true"); s.add_argument("--stand-in", nargs="?", const="", default=None); s.set_defaults(f=cmd_pick)
-s = sub.add_parser("add"); s.add_argument("project"); s.add_argument("name"); s.add_argument("--file"); s.add_argument("--url"); s.add_argument("--license", required=True); s.add_argument("--author", default=""); s.add_argument("--source-url", default=""); s.add_argument("--source", default=""); s.add_argument("--title", default=""); s.add_argument("--user-owns-rights", action="store_true"); s.add_argument("--real", action="store_true"); s.add_argument("--stand-in", nargs="?", const="", default=None); s.set_defaults(f=cmd_add)
+s = sub.add_parser("add"); s.add_argument("project"); s.add_argument("name"); s.add_argument("--file"); s.add_argument("--url"); s.add_argument("--license", default=""); s.add_argument("--author", default=""); s.add_argument("--source-url", default=""); s.add_argument("--source", default=""); s.add_argument("--title", default=""); s.add_argument("--user-owns-rights", action="store_true"); s.add_argument("--user-supplied", action="store_true"); s.add_argument("--crop", default=""); s.add_argument("--real", action="store_true"); s.add_argument("--stand-in", nargs="?", const="", default=None); s.set_defaults(f=cmd_add)
+s = sub.add_parser("supplied"); s.add_argument("project"); s.add_argument("paths", nargs="+"); s.add_argument("--key", default=""); s.add_argument("--crop", default=""); s.add_argument("--author", default=""); s.add_argument("--source-url", default=""); s.add_argument("--title", default=""); s.add_argument("--real", action="store_true"); s.add_argument("--stand-in", nargs="?", const="", default=None); s.set_defaults(f=cmd_supplied)
 s = sub.add_parser("mark"); s.add_argument("project"); s.add_argument("name"); s.add_argument("--real", action="store_true"); s.add_argument("--stand-in", nargs="?", const="", default=None); s.set_defaults(f=cmd_mark)
 s = sub.add_parser("list"); s.add_argument("project"); s.set_defaults(f=cmd_list)
 a = ap.parse_args(); a.f(a)
