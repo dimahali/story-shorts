@@ -203,7 +203,8 @@ try {
   const fit = await page.evaluate((dur) => {
     if (!window.STORY_FIT) return [];
     const seen = new Map();
-    for (let t = 0.05; t < dur; t += 0.2) for (const m of window.STORY_FIT(t)) if (!seen.has(m)) seen.set(m, t);
+    // a problem counts only if it is still there 0.35 s later (entry animations zoom and slide for up to 0.3 s)
+    for (let t = 0.05; t < dur; t += 0.2) { const now = window.STORY_FIT(t); if (!now.length) continue; const later = new Set(window.STORY_FIT(Math.min(dur, t + 0.35))); for (const m of now) if (later.has(m) && !seen.has(m)) seen.set(m, t); }
     return [...seen].map(([m, t]) => `${t.toFixed(1)}s: ${m}`);
   }, meta.duration);
   if (fit.length) die("text does not fit:\n  " + fit.slice(0, 12).join("\n  ") + "\n  Shorten the text, use fewer rows on that scene, or move it to a plate.");

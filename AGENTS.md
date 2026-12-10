@@ -136,10 +136,14 @@ show: the number, the name, the date, the verdict. On-screen text states nothing
 `facts.md` (`check` warns about numbers that are neither). A place or person label on a picture must be true
 of that picture. Leave `audio` out unless the user asks for louder or quieter sound; write `custom.js` only
 for a scene `story.json` really uses.
+Layouts: `photo` (full screen) for pictures ≥ 1080 px on the short side; `card` for smaller ones, documents and
+portraits: the card fills the width between the text and the captions, so give card scenes 1–2 text rows. Never
+size or nudge text by hand to dodge a picture: the engine measures every letter, and `check` stops if text
+spills out of its box or touches a picture.
 
 ### 8. Check, look, fix — repeat until clean
-`node story.mjs check <name>` (about 30 s). It stops on wrong phrases, missing pictures and text collisions,
-writes `out/preview.jpg`, and prints two summary lines:
+`node story.mjs check <name>` (about 30 s). It stops on wrong phrases, missing pictures, text collisions,
+and text that spills out of its box or touches a picture. It writes `out/preview.jpg` and prints two summary lines:
 
 ```
 HOOK    first sentence 0.1–2.4s · first big text 0.1s · longest quiet stretch 2.8s · length 46s

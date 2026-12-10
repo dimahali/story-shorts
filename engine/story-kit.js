@@ -70,7 +70,7 @@ const LABELS = {
 let LANG = "en";
 const localLabel = (t) => (LABELS[LANG] && LABELS[LANG][String(t).trim().toUpperCase()]) || t;
 // Nastaliq's own space is narrower than the natural gap after letters that do not join (ر ا د و), so words would
-// seem to break in the wrong places ("دشر تھما نجھی"). Urdu lines get a triple-width word space, as captions do.
+// seem to break in the wrong places ("دشر تھما نجھی"). Urdu lines get a double-width word space (triple looked gappy).
 const spaced = (t) => (RTL.test(t) ? String(t).replace(/ +/g, "\u0020\u0020") : t);
 
 export async function runStory(custom = {}) {
@@ -370,7 +370,7 @@ export async function runStory(custom = {}) {
       const used = Math.max(0, ...s.ov.filter((o) => o.type !== "pin" && o.pos !== "middle").map((o) => Math.min(o.row, 4)));
       const cTop = rowsY(L, s)[used] + rowExtents(s).rows[used].down + 36 * L.k, cBot = captionTop(L) - 36 * L.k;
       const maxW = L.P ? L.W - 2 * 28 : L.W * 0.5, maxH = L.P ? cBot - cTop : L.H * 0.62;
-      const ar = img.width / img.height, cw = Math.min(maxW, maxH * ar * 1.25), ch = Math.min(maxH, cw / ar * 1.25), ccx = L.W / 2, ccy = L.P ? (cTop + cBot) / 2 : L.H * 0.56;
+      const ar = img.width / img.height, crop = s.whole ? 1 : 1.25, cw = Math.min(maxW, maxH * ar * crop), ch = Math.min(maxH, cw / ar * crop), ccx = L.W / 2, ccy = L.P ? (cTop + cBot) / 2 : L.H * 0.56;
       s._card = { x0: ccx - cw / 2, y0: ccy - ch / 2, x1: ccx + cw / 2, y1: ccy + ch / 2 };
       ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 40; ctx.fillStyle = "#111"; ctx.fillRect(ccx - cw / 2, ccy - ch / 2, cw, ch); ctx.restore();
       ctx.save(); ctx.beginPath(); ctx.rect(ccx - cw / 2, ccy - ch / 2, cw, ch); ctx.clip(); ctx.filter = s.grade.filter || "none";

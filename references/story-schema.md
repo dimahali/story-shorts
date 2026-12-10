@@ -52,6 +52,7 @@ The first scene starts at 0 without `at`.
   "shade": [0.7, 0.8],          // darkness behind the top text / bottom captions
   "credit": true,               // force the on-screen credit on, or false to hide it
   "sfx": "shutter",             // sound on the cut; false for none; default whoosh
+  "whole": true,                 // card only: show the whole picture, no cropping (documents, maps, signs)
   "label": "REPLICA",           // replaces the stand-in label text for this scene (stand-in pictures only);
                                 // standard labels are shown in Hindi / Urdu automatically in those videos
   "custom": "drawMap",          // a function exported by custom.js draws this scene instead
@@ -60,8 +61,9 @@ The first scene starts at 0 without `at`.
 
 - A tall frame shows only the middle ~32% of a wide photo. Set `focus` on the subject, or use `card`.
 - `card` is for pictures under ~1080 px on the short side, documents, portraits and anything that must be seen
-  whole. The card fills the full width between the last text row and the captions (cropping a little to fill
-  the space), so keep card scenes to one or two text rows: more rows make the picture shorter.
+  whole. The card fills the full width between the last text row and the captions, cropping up to a fifth of
+  the picture to fill the space (`focus` picks what stays; `"whole": true` shows a document or map uncropped).
+  Keep card scenes to one or two text rows: more rows make the picture shorter.
 - `xray`, `blue`, `noir` change what the picture claims. An X-ray *look* on an ordinary photo must be labelled
   as an illustration (a kicker chip is enough).
 - A picture picked with `--stand-in` shows its label at the bottom left in every scene; you cannot switch it off.
