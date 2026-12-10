@@ -54,8 +54,14 @@ const AUTO_SFX = { stamp: ["impact", 0.85], counter: ["riser", 0.5], pin: ["rada
 // letters and digits of any script (Latin, Devanagari, Arabic/Urdu …); accents and vowel signs dropped on both sides
 const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "");
 const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
-// a line of Urdu with a number in it ("22 سال") must be laid out right to left as a whole: wrap it in an RTL isolate
-const bidi = (t) => (RTL.test(t) ? "\u2067" + t + "\u2069" : t);
+// Urdu lines are drawn with the canvas in right-to-left mode, so "22 سال" keeps the number on the reader's side.
+// (Invisible bidi control characters are not used: they are not in the Urdu font and break the letter joining.)
+// Nastaliq also reads larger than Latin at the same pixel size, so Urdu text is drawn a little smaller.
+const URDU_SCALE = 0.84;
+const dirOf = (t) => (RTL.test(t) ? "rtl" : "ltr");
+// Nastaliq's own space is narrower than the natural gap after letters that do not join (ر ا د و), so words would
+// seem to break in the wrong places ("دشر تھما نجھی"). Urdu lines get a triple-width word space, as captions do.
+const spaced = (t) => (RTL.test(t) ? String(t).replace(/ +/g, "\u0020\u0020\u0020") : t);
 
 export async function runStory(custom = {}) {
   const get = async (u, optional) => { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) { if (optional) return null; throw new Error("missing " + u); } return r.json(); };
@@ -230,28 +236,35 @@ export async function runStory(custom = {}) {
 
   function headline(ctx, text, x, y, { size = 110, color = "#fff", alpha = 1, scale = 1 } = {}) {
     if (alpha <= 0.01) return 0;
+    text = spaced(text);
+    if (RTL.test(text)) size *= URDU_SCALE;
     size = fit(ctx, text, size, 800, st.safe.w - 30);
-    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.direction = dirOf(text);
     ctx.save(); ctx.globalAlpha *= alpha; ctx.font = `800 ${size}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-    ctx.lineWidth = size * 0.16; ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.strokeText(bidi(text), 0, 0); ctx.restore();
-    st.drawText(bidi(text), 0, 0, { size, weight: 800, family: FONT, color, align: "center", baseline: "middle", alpha, role: "headline" });
+    ctx.lineWidth = size * 0.16; ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.strokeText(text, 0, 0); ctx.restore();
+    st.drawText(text, 0, 0, { size, weight: 800, family: FONT, color, align: "center", baseline: "middle", alpha, role: "headline" });
     ctx.restore(); return size;
   }
   function chip(ctx, text, x, y, { alpha = 1, dot = null, size = 50, check = false } = {}) {
     if (alpha <= 0.01) return;
-    const k = layout().k; size = fit(ctx, text, size * k, 700, st.safe.w - 120);
-    st.drawChip(bidi(text), x, y - size * 0.81, { size, padX: size * 0.58, padY: size * 0.31, align: "center", alpha, color: "#fff", dotColor: dot, family: FONT, weight: 700, radius: 12,
+    text = spaced(text);
+    const k = layout().k; size = fit(ctx, text, size * k * (RTL.test(text) ? URDU_SCALE : 1), 700, st.safe.w - 120);
+    ctx.save(); ctx.direction = dirOf(text);
+    st.drawChip(text, x, y - size * 0.81, { size, padX: size * 0.58, padY: size * 0.31, align: "center", alpha, color: "#fff", dotColor: dot, family: FONT, weight: 700, radius: 12,
       bg: check ? "rgba(12,40,24,0.88)" : "rgba(10,12,16,0.84)", border: check ? "rgba(80,220,140,0.6)" : "rgba(255,255,255,0.28)" });
+    ctx.restore();
   }
   function stamp(ctx, text, x, y, t0, t, { size = 130, rot = -0.05, color = P.accent, alpha = 1 } = {}) {
     const p = ramp(t, t0, 0.22); if (p <= 0 || alpha <= 0.01) return;
+    text = spaced(text);
+    const rtl = RTL.test(text); if (rtl) size *= URDU_SCALE;
     size = fit(ctx, text, size, 800, st.safe.w - 110);
     const sc = lerp(1.9, 1, backOut(p));
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc); ctx.globalAlpha *= p * alpha; ctx.font = `800 ${size}px ${FONT}`;
-    const w = ctx.measureText(text).width + size * 0.6, h = size * 1.25;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc); ctx.globalAlpha *= p * alpha; ctx.font = `800 ${size}px ${FONT}`; ctx.direction = dirOf(text);
+    const w = ctx.measureText(text).width + size * 0.6, h = size * (rtl ? 1.75 : 1.25);     // Urdu letters reach far below the line
     ctx.lineWidth = size * 0.07; ctx.strokeStyle = color; ctx.fillStyle = "rgba(10,0,0,0.4)"; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, size * 0.12); ctx.fill(); ctx.stroke(); ctx.restore();
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc);
-    st.drawText(bidi(text), 0, size * 0.04, { size, weight: 800, family: FONT, color, align: "center", baseline: "middle", alpha: p * alpha, role: "stamp" });
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc); ctx.direction = dirOf(text);
+    st.drawText(text, 0, size * (rtl ? -0.12 : 0.04), { size, weight: 800, family: FONT, color, align: "center", baseline: "middle", alpha: p * alpha, role: "stamp" });
     ctx.restore();
   }
   function pulseDot(ctx, x, y, t, t0, r = 16, color = P.accent, alpha = 1) {
@@ -336,7 +349,7 @@ export async function runStory(custom = {}) {
         let text = o.text, color = col(o.color, "#fff");
         if (o.type === "counter") { const q = IO(ramp(t, o.t0 + 0.1, o.dur || 2)); text = fmt(lerp(o.from ?? 0, o.to ?? 100, q), o) + (o.text ? " " + o.text : ""); if (q >= 1 && o.doneColor !== false) color = col(o.doneColor || "highlight"); }
         const pIn = ramp(t, o.t0, 0.3), size = headline(ctx, text, x, y, { size: (o.size || (o.row === 0 ? 112 : 92)) * L.k, color, alpha: al, scale: lerp(o.punch ? 1.3 : 1.06, 1, o.punch ? backOut(pIn) : E(pIn)) });
-        if (o.strikeT != null && t >= o.strikeT) { ctx.save(); ctx.font = `800 ${size}px ${FONT}`; const w = ctx.measureText(text).width, q = E(ramp(t, o.strikeT, 0.3)); ctx.globalAlpha *= al; ctx.strokeStyle = P.accent; ctx.lineWidth = Math.max(8, size * 0.11); ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x - w / 2 - 12, y + size * 0.12); ctx.lineTo(x - w / 2 - 12 + (w + 24) * q, y - size * 0.12); ctx.stroke(); ctx.restore(); }
+        if (o.strikeT != null && t >= o.strikeT) { ctx.save(); ctx.font = `800 ${size}px ${FONT}`; ctx.direction = dirOf(text); const w = ctx.measureText(spaced(text)).width, q = E(ramp(t, o.strikeT, 0.3)); ctx.globalAlpha *= al; ctx.strokeStyle = P.accent; ctx.lineWidth = Math.max(8, size * 0.11); ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x - w / 2 - 12, y + size * 0.12); ctx.lineTo(x - w / 2 - 12 + (w + 24) * q, y - size * 0.12); ctx.stroke(); ctx.restore(); }
       } else if (o.type === "chip") chip(ctx, o.text, x, y, { alpha: al, dot: o.dot ? col(o.dot) : null, size: o.size || (o.row === -1 ? 38 : 50), check: o._check });
       else if (o.type === "stamp") {
         const c = col(o.color, P.accent); stamp(ctx, o.text, x, y, o.t0, t, { size: (o.size || 130) * L.k, rot: o.rot ?? -0.05, color: c, alpha: al });
