@@ -6,7 +6,9 @@
 import { ExplainerStage } from "/core/runtime/stage.js";
 import { clamp, lerp, createRng, Easing } from "/core/runtime/motion.js";
 
-// The typeface ships with the engine (Barlow Condensed, SIL Open Font License) so every computer renders the same video.
+// The typefaces ship with the engine (SIL Open Font License) so every computer renders the same video:
+// Barlow Condensed for Latin, Noto Sans Devanagari for Hindi, Noto Nastaliq Urdu for Urdu. They share one family
+// name split by unicode-range, so mixed text ("22 साल", "1982 میں") picks the right glyphs by itself.
 const FONT = '"Story Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
 async function loadFonts() {
   const base = new URL("./fonts/", import.meta.url);
@@ -14,6 +16,12 @@ async function loadFonts() {
   for (const w of [600, 700, 800]) for (const [sub, range] of [["latin", "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"], ["latin-ext", "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF"]]) {
     const f = new FontFace("Story Condensed", `url(${new URL(`barlow-condensed-${sub}-${w}-normal.woff2`, base)}) format("woff2")`, { weight: String(w), unicodeRange: range });
     jobs.push(f.load().then((x) => document.fonts.add(x)));
+  }
+  const DEVA = "U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF";
+  const ARAB = "U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0898-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC";
+  for (const w of [600, 700, 800]) {
+    jobs.push(new FontFace("Story Condensed", `url(${new URL(`noto-sans-devanagari-devanagari-${w}-normal.woff2`, base)}) format("woff2")`, { weight: String(w), unicodeRange: DEVA }).load().then((x) => document.fonts.add(x)));
+    jobs.push(new FontFace("Story Condensed", `url(${new URL(`noto-nastaliq-urdu-arabic-${Math.min(w, 700)}-normal.woff2`, base)}) format("woff2")`, { weight: String(w), unicodeRange: ARAB }).load().then((x) => document.fonts.add(x)));
   }
   await Promise.all(jobs);
 }
@@ -43,7 +51,11 @@ const MOVES = [
 // Only moments that deserve a sound get one automatically; headlines and chips stay silent unless given "sfx".
 const AUTO_SFX = { stamp: ["impact", 0.85], counter: ["riser", 0.5], pin: ["radar_ping", 0.5], checklist: ["pop", 0.5] };
 
-const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
+// letters and digits of any script (Latin, Devanagari, Arabic/Urdu …); accents and vowel signs dropped on both sides
+const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "");
+const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+// a line of Urdu with a number in it ("22 سال") must be laid out right to left as a whole: wrap it in an RTL isolate
+const bidi = (t) => (RTL.test(t) ? "\u2067" + t + "\u2069" : t);
 
 export async function runStory(custom = {}) {
   const get = async (u, optional) => { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) { if (optional) return null; throw new Error("missing " + u); } return r.json(); };
@@ -221,14 +233,14 @@ export async function runStory(custom = {}) {
     size = fit(ctx, text, size, 800, st.safe.w - 30);
     ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
     ctx.save(); ctx.globalAlpha *= alpha; ctx.font = `800 ${size}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-    ctx.lineWidth = size * 0.16; ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.strokeText(text, 0, 0); ctx.restore();
-    st.drawText(text, 0, 0, { size, weight: 800, family: FONT, color, align: "center", baseline: "middle", alpha, role: "headline" });
+    ctx.lineWidth = size * 0.16; ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.strokeText(bidi(text), 0, 0); ctx.restore();
+    st.drawText(bidi(text), 0, 0, { size, weight: 800, family: FONT, color, align: "center", baseline: "middle", alpha, role: "headline" });
     ctx.restore(); return size;
   }
   function chip(ctx, text, x, y, { alpha = 1, dot = null, size = 50, check = false } = {}) {
     if (alpha <= 0.01) return;
     const k = layout().k; size = fit(ctx, text, size * k, 700, st.safe.w - 120);
-    st.drawChip(text, x, y - size * 0.81, { size, padX: size * 0.58, padY: size * 0.31, align: "center", alpha, color: "#fff", dotColor: dot, family: FONT, weight: 700, radius: 12,
+    st.drawChip(bidi(text), x, y - size * 0.81, { size, padX: size * 0.58, padY: size * 0.31, align: "center", alpha, color: "#fff", dotColor: dot, family: FONT, weight: 700, radius: 12,
       bg: check ? "rgba(12,40,24,0.88)" : "rgba(10,12,16,0.84)", border: check ? "rgba(80,220,140,0.6)" : "rgba(255,255,255,0.28)" });
   }
   function stamp(ctx, text, x, y, t0, t, { size = 130, rot = -0.05, color = P.accent, alpha = 1 } = {}) {
@@ -239,7 +251,7 @@ export async function runStory(custom = {}) {
     const w = ctx.measureText(text).width + size * 0.6, h = size * 1.25;
     ctx.lineWidth = size * 0.07; ctx.strokeStyle = color; ctx.fillStyle = "rgba(10,0,0,0.4)"; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, size * 0.12); ctx.fill(); ctx.stroke(); ctx.restore();
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc);
-    st.drawText(text, 0, size * 0.04, { size, weight: 800, family: FONT, color, align: "center", baseline: "middle", alpha: p * alpha, role: "stamp" });
+    st.drawText(bidi(text), 0, size * 0.04, { size, weight: 800, family: FONT, color, align: "center", baseline: "middle", alpha: p * alpha, role: "stamp" });
     ctx.restore();
   }
   function pulseDot(ctx, x, y, t, t0, r = 16, color = P.accent, alpha = 1) {
@@ -264,7 +276,9 @@ export async function runStory(custom = {}) {
   const api = { st, P, clamp, lerp, ramp, win, E, IO, backOut, photo, shade, vignette, tint, grid, headline, chip, stamp, pulseDot, imgs, layout, FONT, resolve };
 
   // Rows are spaced by what each one holds in this scene, so a tall stamp or a headline under a chip never touches its neighbour.
-  const halfOf = (o) => o.type === "stamp" ? (o.size || 130) * 0.64 + 12 : o.type === "chip" ? (o.size || 50) * 0.82 : (o.size || (o.row === 0 ? 112 : 92)) * 0.5;
+  // Urdu Nastaliq letters rise and fall much further than Latin ones: such a row gets more room.
+  const TALL = 1.95;
+  const halfOf = (o) => (o.type === "stamp" ? (o.size || 130) * 0.64 + 12 : o.type === "chip" ? (o.size || 50) * 0.82 : (o.size || (o.row === 0 ? 112 : 92)) * 0.5) * (RTL.test(o.text || "") ? TALL : 1);
   function rowHalves(s) {
     if (s._halves) return s._halves;
     const h = [56, 41, 41, 41, 41];
@@ -272,7 +286,7 @@ export async function runStory(custom = {}) {
     return (s._halves = h.slice(0, 5));
   }
   function rowsY(L, s) {
-    const h = s ? rowHalves(s) : [56, 41, 41, 41, 41], ys = [L.head + 76];
+    const h = s ? rowHalves(s) : [56, 41, 41, 41, 41], ys = [L.head + 76 + Math.max(0, h[0] - 56) * (s && s.ov.some((o) => o.row <= 0 && RTL.test(o.text || "")) ? 1 : 0) * L.k];
     for (let r = 1; r < 5; r++) ys.push(ys[r - 1] + (h[r - 1] + h[r] + 18) * L.k);
     return ys;
   }
@@ -350,7 +364,8 @@ export async function runStory(custom = {}) {
     const lh = size * 1.12, y0 = L.capY - ((lines.length - 1) * lh) / 2 + lerp(14, 0, enter);
     lines.forEach((ln, li) => {
       const total = ln.reduce((sum, i) => sum + widths[i], 0) + gap * (ln.length - 1); let x = L.W / 2 - total / 2; const y = y0 + li * lh;
-      for (const i of ln) {
+      // Urdu (and any right-to-left script) reads from the right: lay the words out in reverse
+      for (const i of (ln.some((k) => RTL.test(ws[k].txt)) ? [...ln].reverse() : ln)) {
         const w = ws[i], active = t >= w.s && t < Math.max(w.e, w.s + 0.12);
         ctx.save(); ctx.globalAlpha = a; ctx.font = `800 ${size}px ${FONT}`; ctx.textBaseline = "middle"; ctx.lineJoin = "round"; ctx.lineWidth = size * 0.2; ctx.strokeStyle = "rgba(0,0,0,0.92)"; ctx.strokeText(w.txt, x, y); ctx.restore();
         st.drawText(w.txt, x, y, { size, weight: 800, family: FONT, baseline: "middle", align: "left", color: active ? P.highlight : "#fff", alpha: a, role: "caption" });

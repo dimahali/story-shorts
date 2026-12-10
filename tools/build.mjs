@@ -87,11 +87,13 @@ try {
       const n1 = s1.text.split(/\s+/).length;
       if (s1.end > 3.2) hookW.push(`HOOK: the first sentence runs until ${s1.end.toFixed(1)}s (${n1} words). Land the hook by ~3 s: 4–12 words, cut everything else to sentence two`);
       if (s1.t > 0.4) hookW.push(`HOOK: the voice starts at ${s1.t.toFixed(1)}s. Start speaking at once; silence at the start is a swipe`);
-      if (/^\s*(hi|hello|hey|welcome|did you know|have you ever|in this video|today,? (we|i)|so,|let me tell|this is the story of|once upon)/i.test(s1.text))
+      if (/^\s*(hi|hello|hey|welcome|did you know|have you ever|in this video|today,? (we|i)|so,|let me tell|this is the story of|once upon)/i.test(s1.text)
+          || /^\s*(नमस्ते|नमस्कार|दोस्तों|स्वागत|क्या आप जानते|क्या आपने कभी|आज हम|आज की इस|इस वीडियो|एक बार की बात|السلام|اسلام علیکم|دوستو|خوش آمدید|کیا آپ جانتے|کیا آپ نے کبھی|آج ہم|اس ویڈیو|ایک دفعہ کا ذکر)/.test(s1.text))
         hookW.push(`HOOK: the first sentence opens with a warm-up ("${s1.text.slice(0, 40)}…"). Open on the most surprising concrete fact or the outcome instead`);
     }
     const early = sents.filter((s) => s.t < 4.5).map((s) => s.text).join(" ");
-    if (/\b(confirm|verif|viral|quora|reddit|shared online|allegedly|disclaimer|according to)\w*/i.test(early))
+    if (/\b(confirm|verif|viral|quora|reddit|shared online|allegedly|disclaimer|according to)\w*/i.test(early)
+        || /(वायरल|पुष्टि|सत्यापित|कोरा|कथित तौर|وائرل|تصدیق|کورا|مبینہ طور)/.test(early))
       hookW.push("HOOK: framing or source talk (viral / unconfirmed / Quora …) is spoken in the first 4.5 s. Keep the hook first; put one short framing line after it (the UNVERIFIED tag stays on screen anyway)");
     if (s1 && s2 && s2.t - s1.end > 1.0) hookW.push(`HOOK: ${(s2.t - s1.end).toFixed(1)}s pause between the first two sentences. Keep the opening tight: no [pause] before sentence three`);
     // longest stretch with nothing new on screen (no cut, no overlay landing)

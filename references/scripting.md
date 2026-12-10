@@ -27,6 +27,23 @@ that is won or lost in the first 1–3 seconds. Write the hook before the rest o
 `check` measures the parts it can (first sentence by ~3 s, voice starts at once, no framing in the first
 4.5 s, nothing static for > 4.5 s, length, tail) and prints them as `HOOK` / `RETENTION` warnings. Fix them.
 
+## Hindi and Urdu
+`node story.mjs new <name> --language hi` (or `ur`). Write the script in the language itself, in Devanagari for
+Hindi and Urdu script for Urdu (not Roman Urdu): everyday spoken Hindustani, short sentences, respectful plural
+for real people ("वो … करते रहे" / "وہ … کرتے رہے"). End sentences with । (Hindi) or ۔ / ؟ (Urdu); the
+pause timing reads them. Write numbers as digits ("22 साल", "1982 تک"): the voice reads them in the language.
+- Voices (default female): `hi-IN-SwaraNeural`, `ur-PK-UzmaNeural`, `ur-IN-GulNeural`; male:
+  `hi-IN-MadhurNeural`, `ur-PK-AsadNeural`, `ur-IN-SalmanNeural`. Set `"voice": {"name": …}` in story.json.
+- The Hindi voice is slower: if `narrate` says it is long, try `"rate": "+10%"` or cut a beat. Urdu at +0%.
+- On-screen text: headlines, chips and `"at"` phrases in the same script as the narration. The engine ships
+  Noto Sans Devanagari and Noto Nastaliq Urdu and lays Urdu out right to left by itself.
+- Urdu Nastaliq is tall: use at most three text rows on a plate; `check` stops on any overlap.
+- Ask the user (or a native speaker) to read the script once for idiom before publishing; say so in the report.
+
+## Female or male voice (any language)
+English female: `en-US-AvaMultilingualNeural`, `en-US-EmmaMultilingualNeural`. Male (default):
+`en-US-AndrewMultilingualNeural`. Set it in `story.json` → `"voice": {"name": "…"}` or `new --voice …`.
+
 ## Shape (30–50 s, 80–130 words)
 1. **Hook — first sentence, under 3 seconds** (see above). A concrete, surprising statement about a thing the viewer can
    see: "This lump of corroded bronze is a computer." Not a greeting, not "Did you know", not the title read out.

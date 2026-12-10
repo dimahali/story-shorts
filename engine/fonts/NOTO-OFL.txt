@@ -1,0 +1,6 @@
+noto-sans-devanagari-*.woff2: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)
+noto-nastaliq-urdu-*.woff2:   Copyright 2022 The Noto Project Authors (https://github.com/notofonts/nastaliq-urdu)
+Files taken from the Fontsource packages (@fontsource/noto-sans-devanagari, @fontsource/noto-nastaliq-urdu).
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1 — the full text is in OFL.txt in
+this folder.

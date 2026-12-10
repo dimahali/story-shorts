@@ -13,7 +13,8 @@ machine-made. After recording, each gap is re-timed by what it means:
   before a short punch  a held beat ("... Probably not.")
   blank line            paragraph pause: a new thought
   [pause]  [beat]       written in narration.txt where you want an extra half second / a full second
-`--flat` keeps the service's own timing. story.json: "voice": {"name", "rate", "pacing": 1.0} (pacing scales all pauses),
+`--flat` keeps the service's own timing. story.json: "language": "en" | "hi" | "ur" (picks the default voice),
+"voice": {"name", "rate", "pacing": 1.0} (pacing scales all pauses),
 "pronounce": {"Ötzi": "Urtsi"} (said that way, shown as written)."""
 import argparse, asyncio, difflib, re, subprocess, sys, time, unicodedata, wave
 import numpy as np
@@ -27,7 +28,16 @@ except Exception: pass
 MARK = re.compile(r"\[(pause|beat)\]", re.I)
 
 def norm(s):
-    return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", s.lower()))
+    """Letters and digits of any script (Latin, Devanagari, Urdu …); accents and vowel signs are dropped."""
+    return "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if unicodedata.category(c)[0] in "LN")
+
+# sentence ends and commas in English, Hindi (। ॥) and Urdu (۔ ؟ ، ؛)
+END = r"[.!?…।॥۔؟]['\")\]”’]*$"
+CAPEND = r"[.!?…:;।॥۔؟؛]['\")\]”’]*$"
+COMMA = (",", "—", "–", "،")
+TURN = re.compile(r"(and|but|then|until|yet|so|लेकिन|पर|फिर|और|तो|मगर|لیکن|پر|پھر|اور|تو|مگر)(\b|$)")
+# default voice per "language" in story.json (female for Hindi and Urdu)
+VOICES = {"en": "en-US-AndrewMultilingualNeural", "hi": "hi-IN-SwaraNeural", "ur": "ur-PK-UzmaNeural"}
 
 async def synth(text, voice, rate, mp3):
     words = []
@@ -55,22 +65,22 @@ def write_wav(path, a, sr):
 def target_pause(i, words, sent_len_before, sent_len_after, gap):
     """How long the silence after word i should be, or None to leave it alone."""
     w = words[i]; raw = w["raw"]; nxt = words[i + 1]["raw"]
-    end = re.search(r"[.!?…]['\")\]]*$", raw)
+    end = re.search(END, raw)
     t = None
     if w["para"]:
         t = 0.72
     elif end:
         t = 0.42
-    elif re.search(r"[,;]$", raw):
+    elif re.search(r"[,;،؛]$", raw):
         t = min(max(gap, 0.14), 0.30)
     elif re.search(r"[:—–]$", raw):
         t = min(max(gap, 0.22), 0.36)
     if t is not None and (end or w["para"]):
-        if raw.rstrip("'\")]").endswith("?"): t += 0.14                 # let a question hang
+        if raw.rstrip("'\")]”’").endswith(("?", "؟")): t += 0.14                 # let a question hang
         if sent_len_before <= 3 and sent_len_after <= 4 and not w["para"]: t = min(t, 0.26)   # list items run together
         if sent_len_before >= 14: t += 0.08                               # breath after a long line
         if sent_len_after <= 4 and sent_len_before > 3: t += 0.12         # hold before a short punch line
-        if re.match(r"(and|but|then|until|yet|so)\b", nxt.lower()): t += 0.06
+        if TURN.match(nxt.lower()): t += 0.06
         t = min(t, 1.0)
     if w["extra"]:
         t = (t if t is not None else gap) + w["extra"]
@@ -84,7 +94,8 @@ def main():
     story = read_json(p / "story.json", {}); vcfg = story.get("voice", {})
     script = read_text(p / "narration.txt").strip()
     if not script: sys.exit("narration.txt is empty")
-    voice = a.voice or vcfg.get("name", "en-US-AndrewMultilingualNeural")
+    lang = (story.get("language") or "en").lower()[:2]
+    voice = a.voice or vcfg.get("name") or VOICES.get(lang, VOICES["en"])
     rate = a.rate or vcfg.get("rate", "+0%")
     pacing = float(vcfg.get("pacing", 1.0))
 
@@ -146,7 +157,7 @@ def main():
     sid, k = [], 0
     for w in words:
         sid.append(k)
-        if re.search(r"[.!?…]['\")\]]*$", w["raw"]): k += 1
+        if re.search(END, w["raw"]): k += 1
     slen = {j: sid.count(j) for j in set(sid)}
 
     # re-time the pauses
@@ -199,7 +210,7 @@ def main():
     for i, w in enumerate(words):
         cur.append(i)
         chars = sum(len(words[k]["raw"]) + 1 for k in cur)
-        end = re.search(r"[.!?…:;]['\")\]]*$", w["raw"]); comma = w["raw"].endswith((",", "—", "–"))
+        end = re.search(CAPEND, w["raw"]); comma = w["raw"].endswith(COMMA)
         nxt = len(words[i + 1]["raw"]) if i + 1 < len(words) else 0
         if end or (comma and len(cur) >= 2) or len(cur) >= 4 or chars + nxt > 22:
             caps.append(cur); cur = []
@@ -211,9 +222,9 @@ def main():
         captions.append({"start": round(s, 3), "end": round(max(e, s + 0.3), 3), "words": g})
     sentences, start = [], 0
     for i, w in enumerate(words):
-        if re.search(r"[.!?…]['\")\]]*$", w["raw"]) or i == len(words) - 1:
+        if re.search(END, w["raw"]) or i == len(words) - 1:
             sentences.append({"t": words[start]["s"], "end": w["e"], "text": " ".join(x["raw"] for x in words[start:i + 1])}); start = i + 1
-    outw = [{"w": re.sub(r"[.,;:]+$", "", w["raw"]), "s": w["s"], "e": w["e"]} for w in words]
+    outw = [{"w": re.sub(r"[.,;:،؛]+$", "", w["raw"]), "s": w["s"], "e": w["e"]} for w in words]
     write_json(p / "cues.json", {"script": script_hash(script), "voice": voice, "rate": rate, "duration": round(dur, 3), "words": outw, "captions": captions, "sentences": sentences})
 
     print(f"voice {voice} {rate} · {dur:.1f}s · {len(words)} words · {len(words) / dur * 60:.0f} wpm · video ≈ {dur + 1.4:.1f}s")

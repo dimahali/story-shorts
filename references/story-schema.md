@@ -4,6 +4,7 @@
 {
   "id": "antikythera-mechanism",            // also the MP4 name
   "title": "The 2,000-Year-Old Computer",
+  "language": "en",                         // en | hi | ur — picks the default voice; Urdu is laid out right to left
   "voice": { "name": "en-US-AndrewMultilingualNeural", "rate": "+0%", "pacing": 1.0 },   // pacing scales every pause
   "pronounce": { "Ötzi": "Urtsi" },          // spoken that way, shown as written
   "notice": "UNVERIFIED STORY",              // only when the story cannot be confirmed: stays on screen throughout

@@ -2,7 +2,7 @@
 // story-shorts: one command for every step, identical on Windows, macOS and Linux.
 //   node story.mjs setup                         install everything this folder needs (run once)
 //   node story.mjs doctor                        check the installation
-//   node story.mjs new <name> [--title "..."] [--script file.txt]
+//   node story.mjs new <name> [--title "..."] [--script file.txt] [--language en|hi|ur] [--voice NAME]
 //   node story.mjs narrate <name>                record the voice and time every word
 //   node story.mjs images search <name> "query" ["query 2" ...]
 //   node story.mjs images pick <name> "query" <number> <key> --real | --stand-in ["LABEL"]

@@ -41,7 +41,8 @@ background and read `projects/<name>/out/build.log` when it ends; the last lines
 ## Workflow — do every step, in order
 
 ### 1. Start the project
-`node story.mjs new <short-name> --title "…"`, then put the script in `projects/<short-name>/narration.txt`.
+`node story.mjs new <short-name> --title "…" [--language en|hi|ur] [--voice NAME]`, then put the script in
+`projects/<short-name>/narration.txt`. For Hindi or Urdu see "Hindi and Urdu" in `references/scripting.md`.
 If the user gave only a topic, research first (step 2), then write the script using `references/scripting.md`.
 **Pictures given with the script** (files, a folder, images pasted into the chat) go in right away, before any
 search: `node story.mjs images supplied <short-name> <file-or-folder> …` (collages: one `--crop` per panel).

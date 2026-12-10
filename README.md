@@ -66,7 +66,8 @@ If your agent does not pick up the instructions on its own, start your message w
 | Your own pictures (file paths, a folder, or images pasted into the chat) | used as given, no licence asked; the agent finds free-licence pictures for the remaining shots |
 | Music: `docu_drone`, `minimal_pad`, `editorial_pulse`, `cyber_grid` | `docu_drone` |
 | "Quieter music", "fewer sound effects", "no music" | soft music and effects under the voice |
-| A different voice, e.g. `en-GB-RyanNeural` | `en-US-AndrewMultilingualNeural` |
+| A different voice, e.g. "female voice" or `en-GB-RyanNeural` | `en-US-AndrewMultilingualNeural` (male) |
+| "In Hindi" / "in Urdu" | English. Hindi and Urdu get a female voice by default, with captions and headlines in Devanagari / Urdu script |
 
 You can shape the delivery in the script itself: a blank line starts a new thought, `[pause]` adds half a
 second of silence, `[beat]` a full second.
