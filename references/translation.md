@@ -89,7 +89,8 @@ Translate what a phrase means and does, with the expression a native speaker wou
 
 ## Grammar that machine translation gets wrong — check every verb
 - **Respect:** real adults, elders and the dead take the respectful plural: वो थे / وہ تھے, उन्होंने /
-  انہوں نے, उनकी पत्नी / ان کی بیوی. Children can take the singular.
+  انہوں نے, उनकी पत्नी / ان کی بیوی. Children can take the singular. A convicted criminal is usually told
+  in the singular (वो गया / وہ گیا), as news and crime storytellers do; his victims keep the respect.
 - **Address the viewer as आप / آپ**, never तुम / تم or तू / تو.
 - **Gender and number agreement:** the verb agrees with its subject (or object, after ने / نے): "वो घायल हो
   गईं" (respected woman), "रास्ता बन चुका था", "डाक टिकट जारी किया". Read each verb once only for this.
@@ -117,6 +118,11 @@ Translate what a phrase means and does, with the expression a native speaker wou
 - The engine ships Noto Sans Devanagari and Noto Nastaliq Urdu, draws Urdu right to left, keeps numbers on
   the reader's side and widens Urdu word spaces. Do not add direction marks or extra spaces yourself.
 - Urdu Nastaliq is tall: at most three text rows on a plate.
+- Stand-in labels and the unverified notice are translated by the engine (ILLUSTRATIVE PHOTO → सांकेतिक तस्वीर /
+  علامتی تصویر; also SAME MODEL, SIMILAR INSECT, SIMILAR SPECIES, REPLICA, MODEL, SAME PLACE TODAY, ILLUSTRATION,
+  UNVERIFIED STORY). Any other label needs a scene `"label"` written in the language; `check` warns otherwise.
+- Units: miles → किलोमीटर / کلومیٹر for Indian and Pakistani viewers, rounded the same way as the source
+  ("2,000 miles" → "3,000 किलोमीटर"), with the conversion as its own row in facts.md (`check` matches numbers).
 
 ## Checklist before recording the version
 1. Read aloud, it sounds like a native storyteller; no word a native speaker would not say.

@@ -59,6 +59,16 @@ const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 // Nastaliq also reads larger than Latin at the same pixel size, so Urdu text is drawn a little smaller.
 const URDU_SCALE = 0.84;
 const dirOf = (t) => (RTL.test(t) ? "rtl" : "ltr");
+// Honesty labels in the video's own language. Labels not in this list are shown as written: give a scene its
+// own "label" in Hindi or Urdu (check warns about English labels in a Hindi or Urdu video).
+const LABELS = {
+  hi: { "ILLUSTRATIVE PHOTO": "सांकेतिक तस्वीर", "SAME MODEL": "वही मॉडल", "SIMILAR INSECT": "मिलता-जुलता कीड़ा", "SIMILAR SPECIES": "मिलती-जुलती प्रजाति",
+        "REPLICA": "प्रतिकृति", "MODEL": "मॉडल", "SAME PLACE TODAY": "यही जगह, आज", "ILLUSTRATION": "चित्रण", "UNVERIFIED STORY": "अपुष्ट कहानी" },
+  ur: { "ILLUSTRATIVE PHOTO": "علامتی تصویر", "SAME MODEL": "وہی ماڈل", "SIMILAR INSECT": "ملتا جلتا کیڑا", "SIMILAR SPECIES": "ملتی جلتی نسل",
+        "REPLICA": "نقل", "MODEL": "ماڈل", "SAME PLACE TODAY": "یہی جگہ، آج", "ILLUSTRATION": "خاکہ", "UNVERIFIED STORY": "غیر تصدیق شدہ کہانی" },
+};
+let LANG = "en";
+const localLabel = (t) => (LABELS[LANG] && LABELS[LANG][String(t).trim().toUpperCase()]) || t;
 // Nastaliq's own space is narrower than the natural gap after letters that do not join (ر ا د و), so words would
 // seem to break in the wrong places ("دشر تھما نجھی"). Urdu lines get a triple-width word space, as captions do.
 const spaced = (t) => (RTL.test(t) ? String(t).replace(/ +/g, "\u0020\u0020\u0020") : t);
@@ -96,6 +106,7 @@ export async function runStory(custom = {}) {
   const P = { accent: "#FF3B30", highlight: "#FFD400", cool: "#BFE6FF", white: "#FFFFFF", bone: "#F2E8D5", green: "#5CE08A", bg: "#05070A", ...(story.palette || {}) };
   const col = (c, d = "#fff") => (c ? (P[c] || c) : d);
 
+  LANG = story.language || "en";
   const scenes = (story.scenes || []).map((s) => ({ ...s }));
   if (!scenes.length) report.errors.push("story.json has no scenes");
   let prev = 0;
@@ -358,9 +369,9 @@ export async function runStory(custom = {}) {
     }
     const cr = credits[s.image];
     // Honesty labels are drawn by the engine, not left to the story file: a stand-in picture always says so.
-    const tag = [story.notice, cr && cr.shows === "stand-in" ? (typeof s.label === "string" && s.label.trim() ? s.label : cr.label || "ILLUSTRATIVE PHOTO") : null].filter(Boolean).join("  ·  ").toUpperCase();
-    const cy0 = L.P ? L.H * 0.83 : L.s.bottom - 8, tsz = fit(ctx, tag, 36 * L.k, 700, L.s.w - 60);
-    if (tag) st.drawChip(tag, L.s.left, L.P ? cy0 - tsz * 0.8 : cy0 - tsz * 2.6, { size: tsz, padX: tsz * 0.5, padY: tsz * 0.28, align: "left", color: "#fff", family: FONT, weight: 700, radius: 10, bg: "rgba(10,12,16,0.86)", border: "rgba(255,212,0,0.75)", dotColor: P.highlight });
+    const tag = spaced([story.notice, cr && cr.shows === "stand-in" ? (typeof s.label === "string" && s.label.trim() ? s.label : cr.label || "ILLUSTRATIVE PHOTO") : null].filter(Boolean).map(localLabel).join("  ·  ").toUpperCase());
+    const cy0 = L.P ? L.H * 0.83 : L.s.bottom - 8, tsz = fit(ctx, tag, 36 * L.k * (RTL.test(tag) ? URDU_SCALE : 1), 700, L.s.w - 60);
+    if (tag) { ctx.save(); ctx.direction = dirOf(tag); st.drawChip(tag, L.s.left, L.P ? cy0 - tsz * 0.8 : cy0 - tsz * 2.6, { size: tsz, padX: tsz * 0.5, padY: tsz * 0.28, align: "left", color: "#fff", family: FONT, weight: 700, radius: 10, bg: "rgba(10,12,16,0.86)", border: "rgba(255,212,0,0.75)", dotColor: P.highlight }); ctx.restore(); }
     if (cr && s.credit !== false && (s.credit || cr.attribution_required)) {
       st.drawText(`Photo: ${cr.credit_line}`.slice(0, 78), L.s.left, L.P && tag ? cy0 + tsz * 1.5 : cy0, { size: 26 * L.k, weight: 600, family: FONT, color: "rgba(255,255,255,0.78)", align: "left", baseline: "middle", alpha: win(t, s.t0 + 0.3, Math.min(s.t1, DUR) - 0.1), role: "credit" });
     }

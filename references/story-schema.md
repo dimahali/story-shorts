@@ -52,7 +52,8 @@ The first scene starts at 0 without `at`.
   "shade": [0.7, 0.8],          // darkness behind the top text / bottom captions
   "credit": true,               // force the on-screen credit on, or false to hide it
   "sfx": "shutter",             // sound on the cut; false for none; default whoosh
-  "label": "REPLICA",           // replaces the stand-in label text for this scene (stand-in pictures only)
+  "label": "REPLICA",           // replaces the stand-in label text for this scene (stand-in pictures only);
+                                // standard labels are shown in Hindi / Urdu automatically in those videos
   "custom": "drawMap",          // a function exported by custom.js draws this scene instead
   "overlays": [ … ] }
 ```

@@ -46,6 +46,7 @@ const factNotes = [];
   const rows = (fs.existsSync(f) ? text(f) : "").split(/\r?\n/).filter((l) => /^\s*\|/.test(l) && !/^\s*\|[\s:|-]+\|?\s*$/.test(l));
   const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
   const vcol = rows.length ? cells(rows.shift()).findIndex((c) => /verdict|status/i.test(c)) : -1;      // judge a claim by its verdict cell, not by words in its notes
+  for (let i = rows.length - 1; i >= 0; i--) if (/claim/i.test(rows[i]) && /verdict|status/i.test(rows[i]) && /source/i.test(rows[i]) && !/https?:/.test(rows[i])) rows.splice(i, 1);   // header rows of further tables
   const verdict = (l) => (vcol >= 0 ? cells(l)[vcol] || "" : l);
   const isUrl = (l) => /https?:\/\/\S+\.\S+/.test(l), open = (l) => /unchecked|unverified|uncertain|disputed|not confirmed|unconfirmed/i.test(verdict(l));
   if (!rows.length) die("research/facts.md has no claims in its table. Fact-check the script first (AGENTS.md step 2): one row per claim, with the web address of the source.");
@@ -87,7 +88,7 @@ try {
       const n1 = s1.text.split(/\s+/).length;
       if (s1.end > 3.2) hookW.push(`HOOK: the first sentence runs until ${s1.end.toFixed(1)}s (${n1} words). Land the hook by ~3 s: 4–12 words, cut everything else to sentence two`);
       if (s1.t > 0.4) hookW.push(`HOOK: the voice starts at ${s1.t.toFixed(1)}s. Start speaking at once; silence at the start is a swipe`);
-      if (/^\s*(hi|hello|hey|welcome|did you know|have you ever|in this video|today,? (we|i)|so,|let me tell|this is the story of|once upon)/i.test(s1.text)
+      if (/^\s*(hi|hello|hey|welcome|did you know|have you ever|in this video|today,? (we|i)|so|let me tell|this is the story of|once upon)\b/i.test(s1.text)
           || /^\s*(नमस्ते|नमस्कार|दोस्तों|स्वागत|क्या आप जानते|क्या आपने कभी|आज हम|आज की इस|इस वीडियो|एक बार की बात|السلام|اسلام علیکم|دوستو|خوش آمدید|کیا آپ جانتے|کیا آپ نے کبھی|آج ہم|اس ویڈیو|ایک دفعہ کا ذکر)/.test(s1.text))
         hookW.push(`HOOK: the first sentence opens with a warm-up ("${s1.text.slice(0, 40)}…"). Open on the most surprising concrete fact or the outcome instead`);
     }
@@ -135,9 +136,14 @@ try {
     if (lang === "hi" || lang === "ur") {
       const LATIN = /[A-Za-z]{2,}/, DEVA = /[\u0900-\u097F]/, ARAB = /[\u0600-\u06FF]/;
       const other = lang === "hi" ? ARAB : DEVA, otherName = lang === "hi" ? "Urdu" : "Hindi";
-      const shown = [...screen, story.notice || ""].filter(Boolean);
+      const shown = [...screen, /^\s*unverified story\s*$/i.test(story.notice || "") ? "" : story.notice || ""].filter(Boolean);   // the standard notice is translated by the engine
       const latinScreen = shown.filter((t) => LATIN.test(t));
       if (latinScreen.length) scriptW.push(`LANGUAGE: on-screen text in English letters: "${latinScreen.slice(0, 4).join('", "')}". Translate it, or write the word in ${lang === "hi" ? "Devanagari (ट्रक)" : "Urdu script (ٹرک)"} if people say it in English`);
+      const KNOWN = new Set(["ILLUSTRATIVE PHOTO", "SAME MODEL", "SIMILAR INSECT", "SIMILAR SPECIES", "REPLICA", "MODEL", "SAME PLACE TODAY", "ILLUSTRATION", "UNVERIFIED STORY"]);
+      const used = new Set((story.scenes || []).map((sc) => sc.image).filter(Boolean));
+      const labels = [...(story.scenes || []).map((sc) => sc.label), ...[...used].map((k) => cr0[k]?.shows === "stand-in" ? cr0[k].label : null)]
+        .filter((l) => typeof l === "string" && LATIN.test(l) && !KNOWN.has(l.trim().toUpperCase()));
+      if (labels.length) scriptW.push(`LANGUAGE: stand-in label in English: "${[...new Set(labels)].slice(0, 3).join('", "')}". Give those scenes a "label" in the narration's language (standard labels are translated automatically)`);
       const mixed = shown.filter((t) => other.test(t));
       if (mixed.length) scriptW.push(`LANGUAGE: on-screen text in ${otherName} script: "${mixed.slice(0, 3).join('", "')}". Use the narration's script`);
       const latinSpoken = [...new Set(spoken.match(/[A-Za-z][A-Za-z'-]+/g) || [])];
