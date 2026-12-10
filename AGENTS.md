@@ -179,6 +179,7 @@ before uploading. Never upload, schedule or publish anything yourself unless ask
 |---|---|
 | `phrase '…' not in narration after 12.3s` | The phrase is not spoken after that scene starts: copy it exactly from narration.txt, pick a later phrase, or `"the ice|2"` for a repeat. Hindi/Urdu word order differs from English: re-order the scenes to follow the narration. |
 | `Text collision` / layout stop | Fewer rows on that scene, shorter text, or move an overlay to another row. Urdu: at most three rows. |
+| `text does not fit: … touches the picture` / `… spills out of its box` | The engine sizes every box and gap from the real letters, so this means too much on one scene: fewer rows above a `card`, a shorter headline, or a `plate` instead. Never fix it with `dy`. |
 | `narration.txt changed after it was recorded` | Run `narrate` again. |
 | `HOOK: the first sentence runs until …` | Shorten the hook (4–12 words), move the rest into sentence two, narrate again. |
 | `RETENTION: nothing new appears on screen for …` | Add an overlay (chip, headline, counter) or split the scene. |

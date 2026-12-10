@@ -59,7 +59,9 @@ The first scene starts at 0 without `at`.
 ```
 
 - A tall frame shows only the middle ~32% of a wide photo. Set `focus` on the subject, or use `card`.
-- `card` is for small pictures (< 900 px), documents, portraits and anything that must be seen whole.
+- `card` is for pictures under ~1080 px on the short side, documents, portraits and anything that must be seen
+  whole. The card fills the full width between the last text row and the captions (cropping a little to fill
+  the space), so keep card scenes to one or two text rows: more rows make the picture shorter.
 - `xray`, `blue`, `noir` change what the picture claims. An X-ray *look* on an ordinary photo must be labelled
   as an illustration (a kicker chip is enough).
 - A picture picked with `--stand-in` shows its label at the bottom left in every scene; you cannot switch it off.

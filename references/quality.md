@@ -14,7 +14,10 @@ Open the sheet and go through every frame. Fix anything that fails, then check a
 - Subject is in frame (not cropped at the forehead, not hidden behind text). Fix with `focus` or `card`.
 - Top text is readable against the picture. If not: `"shade": [0.85, 0.8]`, a darker grade, or shorter text.
 - Headline is 1–4 words and adds something the caption does not.
-- Nothing overlaps: headline / chips / stamp / captions / credit.
+- Nothing overlaps: headline / chips / stamp / captions / credit. Every letter sits inside its box (stamps,
+  chips, labels), and no text touches a picture card. `check` stops on both; look anyway at Hindi and Urdu frames.
+- A card picture fills the width and is the largest thing on screen; a small picture in a big empty frame is a
+  fail: use fewer text rows on that scene or find a larger picture for a full-screen `photo`.
 - Not too dark, not blown out; the grade suits the mood and does not mislead.
 - Every picture that is not the actual subject carries the engine's stand-in label (bottom left). A missing
   label means the picture was marked `--real` wrongly: fix it with `images mark`.

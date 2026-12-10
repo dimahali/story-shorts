@@ -101,6 +101,8 @@ In `projects/<name>/`:
   Urdu ک / ی instead of their Arabic look-alikes.
 - **Number checks.** Every number spoken must have a sourced row in `research/facts.md`, and every number on
   screen must be spoken or sourced.
+- **Layout checks.** Every box (stamps, labels, chips) is sized from the real letters, pictures fill the width
+  between the headlines and the captions, and `check` stops if any text spills out of its box or touches a picture.
 - **Warnings for weak videos:** dark opening picture, no opening headline, near-empty frames, slow pace, unmarked pictures, unconfirmed claims.
 
 ## What works well, and what does not
@@ -168,7 +170,7 @@ projects/        one folder per video (yours are not committed to git)
 ## Credits and licences
 
 - Code in this repository: MIT, see `LICENSE`.
-- `vendor/explainer-video`: parts of [explainer-video](https://github.com/kaomei/explainer-video) by Crazy Mei, MIT.
+- `vendor/explainer-video`: parts of [explainer-video](https://github.com/kaomei/explainer-video) by Crazy Mei, MIT. One change: text boxes for the layout check are measured as drawn (`core/runtime/stage.js`), so tall scripts are judged correctly.
 - `engine/fonts`: Barlow Condensed by The Barlow Project Authors; Noto Sans Devanagari and Noto Nastaliq Urdu
   by the Noto Project Authors. All under the SIL Open Font License 1.1.
 - Pictures in the example project: see `projects/pompeii-casts/img/credits.json`.

@@ -320,8 +320,10 @@ export class ExplainerStage {
       ly0 = y;
       ly1 = y + effectiveSize;
     } else if (baseline === "middle") {
-      ly0 = y - (ascent + descent) * 0.5;
-      ly1 = y + (ascent + descent) * 0.5;
+      // measureText reports the ink above and below the current (middle) baseline: use it as measured.
+      // (Symmetric halves misjudge scripts that rise far more than they fall, such as Urdu Nastaliq.)
+      ly0 = m.actualBoundingBoxAscent != null ? y - ascent : y - (ascent + descent) * 0.5;
+      ly1 = m.actualBoundingBoxDescent != null ? y + descent : y + (ascent + descent) * 0.5;
     } else if (baseline === "bottom" || baseline === "ideographic") {
       ly0 = y - effectiveSize;
       ly1 = y;

@@ -71,7 +71,7 @@ let LANG = "en";
 const localLabel = (t) => (LABELS[LANG] && LABELS[LANG][String(t).trim().toUpperCase()]) || t;
 // Nastaliq's own space is narrower than the natural gap after letters that do not join (ر ا د و), so words would
 // seem to break in the wrong places ("دشر تھما نجھی"). Urdu lines get a triple-width word space, as captions do.
-const spaced = (t) => (RTL.test(t) ? String(t).replace(/ +/g, "\u0020\u0020\u0020") : t);
+const spaced = (t) => (RTL.test(t) ? String(t).replace(/ +/g, "\u0020\u0020") : t);
 
 export async function runStory(custom = {}) {
   const get = async (u, optional) => { const r = await fetch(u, { cache: "no-store" }); if (!r.ok) { if (optional) return null; throw new Error("missing " + u); } return r.json(); };
@@ -244,38 +244,61 @@ export async function runStory(custom = {}) {
     ctx.stroke(); ctx.restore();
   }
   const fit = (ctx, text, size, weight, maxW) => { ctx.save(); ctx.font = `${weight} ${size}px ${FONT}`; const w = ctx.measureText(text).width; ctx.restore(); return w > maxW ? size * maxW / w : size; };
+  // Every box and every gap is sized from the real ink of the letters (measured), never from the font size alone:
+  // Nastaliq and Devanagari rise and fall much further than Latin capitals.
+  const MEAS = document.createElement("canvas").getContext("2d");
+  function ink(text, size, weight) {
+    MEAS.font = `${weight} ${size}px ${FONT}`; MEAS.direction = dirOf(text); MEAS.textAlign = "center"; MEAS.textBaseline = "middle";
+    const m = MEAS.measureText(text), l = m.actualBoundingBoxLeft ?? m.width / 2, r = m.actualBoundingBoxRight ?? m.width / 2;
+    return { l, r, w: l + r, up: m.actualBoundingBoxAscent ?? size * 0.5, down: m.actualBoundingBoxDescent ?? size * 0.5 };
+  }
+  const SIZES = {
+    headline: (text, size) => fit(MEAS, spaced(text), size * (RTL.test(text) ? URDU_SCALE : 1), 800, st.safe.w - 30),
+    chip: (text, size) => fit(MEAS, spaced(text), size * layout().k * (RTL.test(text) ? URDU_SCALE : 1), 700, st.safe.w - 120),
+    stamp: (text, size) => fit(MEAS, spaced(text), size * (RTL.test(text) ? URDU_SCALE : 1), 800, st.safe.w - 140),
+  };
+  const BOX = { chip: (sz) => ({ padX: sz * 0.55, padY: sz * 0.3, bw: 1.5 }), stamp: (sz) => ({ padX: sz * 0.32, padY: sz * 0.2, bw: sz * 0.07 }) };
+  let FIT = [];                                                                       // boxes drawn this frame, for the layout check
+  const screenBox = (ctx, x0, y0, x1, y1) => { const m = ctx.getTransform(), ps = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => m.transformPoint(new DOMPoint(x, y))); return { x0: Math.min(...ps.map((p) => p.x)), y0: Math.min(...ps.map((p) => p.y)), x1: Math.max(...ps.map((p) => p.x)), y1: Math.max(...ps.map((p) => p.y)) }; };
+  // Text in a box that fits the ink: x is the centre (align "center") or the left edge (align "left"); y is the text's middle line.
+  function boxText(ctx, text, x, y, { size, weight = 700, color = "#fff", bg, border, bw = 1.5, radius = 12, padX, padY, dot = null, align = "center", role = "chip", alpha = 1, minUp = 0.42 }) {
+    const e = ink(text, size, weight), up = Math.max(e.up, size * minUp), down = Math.max(e.down, size * minUp);
+    const rtl = RTL.test(text), dotW = dot ? size * 0.95 : 0, w = e.w + 2 * padX + dotW, h = up + down + 2 * padY;
+    const bx = align === "center" ? x - w / 2 : x, by = y - up - padY;
+    ctx.save(); ctx.globalAlpha *= clamp(alpha, 0, 1);
+    ctx.beginPath(); ctx.roundRect(bx, by, w, h, Math.min(radius, h / 2)); if (bg) { ctx.fillStyle = bg; ctx.fill(); }
+    if (border && bw) { ctx.strokeStyle = border; ctx.lineWidth = bw; ctx.stroke(); }
+    if (dot) { ctx.beginPath(); ctx.arc(rtl ? bx + w - padX - size * 0.3 : bx + padX + size * 0.3, by + h / 2, size * 0.22, 0, Math.PI * 2); ctx.fillStyle = dot; ctx.fill(); }
+    ctx.restore();
+    const tx = bx + padX + (rtl ? 0 : dotW) + e.l;
+    ctx.save(); ctx.direction = dirOf(text);
+    st.drawText(text, tx, y, { size, weight, family: FONT, color, align: "center", baseline: "middle", alpha, role });
+    if (alpha > 0.25) FIT.push({ role, text, box: screenBox(ctx, bx, by, bx + w, by + h), ink: screenBox(ctx, tx - e.l, y - e.up, tx + e.r, y + e.down) });
+    ctx.restore();
+    return { w, h };
+  }
 
   function headline(ctx, text, x, y, { size = 110, color = "#fff", alpha = 1, scale = 1 } = {}) {
     if (alpha <= 0.01) return 0;
-    text = spaced(text);
-    if (RTL.test(text)) size *= URDU_SCALE;
-    size = fit(ctx, text, size, 800, st.safe.w - 30);
+    size = SIZES.headline(text, size); text = spaced(text);
     ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.direction = dirOf(text);
     ctx.save(); ctx.globalAlpha *= alpha; ctx.font = `800 ${size}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
     ctx.lineWidth = size * 0.16; ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.strokeText(text, 0, 0); ctx.restore();
     st.drawText(text, 0, 0, { size, weight: 800, family: FONT, color, align: "center", baseline: "middle", alpha, role: "headline" });
     ctx.restore(); return size;
   }
-  function chip(ctx, text, x, y, { alpha = 1, dot = null, size = 50, check = false } = {}) {
+  function chip(ctx, text, x, y, { alpha = 1, dot = null, size = 50, check = false, role = "chip" } = {}) {
     if (alpha <= 0.01) return;
-    text = spaced(text);
-    const k = layout().k; size = fit(ctx, text, size * k * (RTL.test(text) ? URDU_SCALE : 1), 700, st.safe.w - 120);
-    ctx.save(); ctx.direction = dirOf(text);
-    st.drawChip(text, x, y - size * 0.81, { size, padX: size * 0.58, padY: size * 0.31, align: "center", alpha, color: "#fff", dotColor: dot, family: FONT, weight: 700, radius: 12,
+    size = SIZES.chip(text, size); text = spaced(text);
+    boxText(ctx, text, x, y, { size, weight: 700, ...BOX.chip(size), radius: 12, dot, alpha, role,
       bg: check ? "rgba(12,40,24,0.88)" : "rgba(10,12,16,0.84)", border: check ? "rgba(80,220,140,0.6)" : "rgba(255,255,255,0.28)" });
-    ctx.restore();
   }
   function stamp(ctx, text, x, y, t0, t, { size = 130, rot = -0.05, color = P.accent, alpha = 1 } = {}) {
     const p = ramp(t, t0, 0.22); if (p <= 0 || alpha <= 0.01) return;
-    text = spaced(text);
-    const rtl = RTL.test(text); if (rtl) size *= URDU_SCALE;
-    size = fit(ctx, text, size, 800, st.safe.w - 110);
+    size = SIZES.stamp(text, size); text = spaced(text);
     const sc = lerp(1.9, 1, backOut(p));
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc); ctx.globalAlpha *= p * alpha; ctx.font = `800 ${size}px ${FONT}`; ctx.direction = dirOf(text);
-    const w = ctx.measureText(text).width + size * 0.6, h = size * (rtl ? 1.75 : 1.25);     // Urdu letters reach far below the line
-    ctx.lineWidth = size * 0.07; ctx.strokeStyle = color; ctx.fillStyle = "rgba(10,0,0,0.4)"; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, size * 0.12); ctx.fill(); ctx.stroke(); ctx.restore();
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc); ctx.direction = dirOf(text);
-    st.drawText(text, 0, size * (rtl ? -0.12 : 0.04), { size, weight: 800, family: FONT, color, align: "center", baseline: "middle", alpha: p * alpha, role: "stamp" });
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc);
+    boxText(ctx, text, 0, 0, { size, weight: 800, color, ...BOX.stamp(size), border: color, bg: "rgba(10,0,0,0.5)", radius: size * 0.12, alpha: p * alpha, role: "stamp", minUp: 0.4 });
     ctx.restore();
   }
   function pulseDot(ctx, x, y, t, t0, r = 16, color = P.accent, alpha = 1) {
@@ -299,19 +322,38 @@ export async function runStory(custom = {}) {
   };
   const api = { st, P, clamp, lerp, ramp, win, E, IO, backOut, photo, shade, vignette, tint, grid, headline, chip, stamp, pulseDot, imgs, layout, FONT, resolve };
 
-  // Rows are spaced by what each one holds in this scene, so a tall stamp or a headline under a chip never touches its neighbour.
-  // Urdu Nastaliq letters rise and fall much further than Latin ones: such a row gets more room.
-  const TALL = 1.95;
-  const halfOf = (o) => (o.type === "stamp" ? (o.size || 130) * 0.64 + 12 : o.type === "chip" ? (o.size || 50) * 0.82 : (o.size || (o.row === 0 ? 112 : 92)) * 0.5) * (RTL.test(o.text || "") ? TALL : 1);
-  function rowHalves(s) {
-    if (s._halves) return s._halves;
-    const h = [56, 41, 41, 41, 41];
-    for (const o of s.ov) { if (o.type === "pin" || o.row < 0) continue; const r = Math.min(o.row, 4), v = halfOf(o); if (!h[r + "set"] || v > h[r]) { h[r] = Math.max(v, h[r + "set"] ? h[r] : 0); h[r + "set"] = 1; } }
-    return (s._halves = h.slice(0, 5));
+  // Rows are spaced by the measured ink of what each one holds in this scene (plus the box around chips and stamps),
+  // so nothing touches its neighbour in any script.
+  function extent(o) {
+    const base = o.type === "stamp" ? 130 : o.type === "chip" ? (o.row === -1 ? 38 : 50) : (o.row === 0 ? 112 : 92);
+    const L = layout(), raw = (o.size || base) * (o.type === "chip" ? 1 : L.k);
+    const text = o.type === "counter" ? fmt(o.to ?? 100, o) + (o.text ? " " + o.text : "") : String(o.text || "");
+    if (o.type === "chip" || o.type === "stamp") {
+      const sz = SIZES[o.type](text, o.type === "chip" ? (o.size || base) : raw), e = ink(spaced(text), sz, o.type === "stamp" ? 800 : 700), b = BOX[o.type](sz);
+      const mu = o.type === "stamp" ? 0.4 : 0.42, tilt = o.type === "stamp" ? (e.w / 2 + b.padX) * Math.abs(Math.sin(o.rot ?? 0.05)) : 0;
+      return { up: Math.max(e.up, sz * mu) + b.padY + b.bw + tilt, down: Math.max(e.down, sz * mu) + b.padY + b.bw + tilt };
+    }
+    const sz = SIZES.headline(text, raw), e = ink(spaced(text), sz, 800), stroke = sz * 0.08;
+    return { up: e.up + stroke, down: e.down + stroke };
+  }
+  function rowExtents(s) {
+    if (s._ext) return s._ext;
+    const L = layout(), ext = Array.from({ length: 5 }, () => ({ up: 41 * L.k, down: 41 * L.k, set: false }));
+    let kick = null;
+    for (const o of s.ov) {
+      if (o.type === "pin") continue;
+      const e = extent(o);
+      if (o.row < 0) { kick = kick ? { up: Math.max(kick.up, e.up), down: Math.max(kick.down, e.down) } : e; continue; }
+      const r = ext[Math.min(o.row, 4)];
+      if (!r.set) { r.up = e.up; r.down = e.down; r.set = true; } else { r.up = Math.max(r.up, e.up); r.down = Math.max(r.down, e.down); }
+    }
+    return (s._ext = { rows: ext, kick });
   }
   function rowsY(L, s) {
-    const h = s ? rowHalves(s) : [56, 41, 41, 41, 41], ys = [L.head + 76 + Math.max(0, h[0] - 56) * (s && s.ov.some((o) => o.row <= 0 && RTL.test(o.text || "")) ? 1 : 0) * L.k];
-    for (let r = 1; r < 5; r++) ys.push(ys[r - 1] + (h[r - 1] + h[r] + 18) * L.k);
+    const { rows, kick } = s ? rowExtents(s) : { rows: Array.from({ length: 5 }, () => ({ up: 56, down: 41 })), kick: null };
+    const gap = 20 * L.k, kickY = L.s.top + 44;
+    const ys = [Math.max(L.head + 76 * L.k, kick ? kickY + kick.down + gap + rows[0].up : 0, L.s.top + rows[0].up + 8)];
+    for (let r = 1; r < 5; r++) ys.push(ys[r - 1] + rows[r - 1].down + gap + rows[r].up);
     return ys;
   }
   function drawBg(ctx, s, t, L) {
@@ -324,13 +366,15 @@ export async function runStory(custom = {}) {
     else if (mode === "plate") { ctx.fillStyle = "#0a0d13"; ctx.fillRect(0, 0, L.W, L.H); if (img) photo(ctx, img, { zoom: 1.25, filter: "grayscale(0.8) blur(22px) brightness(0.3)" }); grid(ctx); }
     else if (mode === "card" && img) {
       photo(ctx, img, { zoom: 1.3, filter: "blur(28px) brightness(0.32) saturate(0.7)" });
+      // The picture fills the whole width between the lowest text row and the top of the captions, with a clear gap to both.
       const used = Math.max(0, ...s.ov.filter((o) => o.type !== "pin" && o.pos !== "middle").map((o) => Math.min(o.row, 4)));
-      const cTop = rowsY(L, s)[used] + (rowHalves(s)[used] + 34) * L.k, cBot = L.H * 0.685;      // the space between the text rows and the captions
-      const maxW = L.P ? L.W - 2 * L.s.x : L.W * 0.5, maxH = L.P ? cBot - cTop : L.H * 0.62;
-      const ar = img.width / img.height, cw = Math.min(maxW, maxH * ar), ch = cw / ar, ccx = L.W / 2, ccy = L.P ? (cTop + cBot) / 2 : L.H * 0.56;
+      const cTop = rowsY(L, s)[used] + rowExtents(s).rows[used].down + 36 * L.k, cBot = captionTop(L) - 36 * L.k;
+      const maxW = L.P ? L.W - 2 * 28 : L.W * 0.5, maxH = L.P ? cBot - cTop : L.H * 0.62;
+      const ar = img.width / img.height, cw = Math.min(maxW, maxH * ar * 1.25), ch = Math.min(maxH, cw / ar * 1.25), ccx = L.W / 2, ccy = L.P ? (cTop + cBot) / 2 : L.H * 0.56;
+      s._card = { x0: ccx - cw / 2, y0: ccy - ch / 2, x1: ccx + cw / 2, y1: ccy + ch / 2 };
       ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 40; ctx.fillStyle = "#111"; ctx.fillRect(ccx - cw / 2, ccy - ch / 2, cw, ch); ctx.restore();
       ctx.save(); ctx.beginPath(); ctx.rect(ccx - cw / 2, ccy - ch / 2, cw, ch); ctx.clip(); ctx.filter = s.grade.filter || "none";
-      const z = lerp(a.zoom ?? 1.0, b.zoom ?? 1.12, q), dw = cw * z, dh = ch * z;
+      const cov = Math.max(cw / img.width, ch / img.height), z = lerp(a.zoom ?? 1.0, b.zoom ?? 1.08, q), dw = img.width * cov * z, dh = img.height * cov * z;      // cover the frame, cropping a little
       const ox = clamp(ccx - fx * dw, ccx + cw / 2 - dw, ccx - cw / 2), oy = clamp(ccy - fy * dh, ccy + ch / 2 - dh, ccy - ch / 2);
       ctx.drawImage(img, ox, oy, dw, dh); ctx.restore();
       ctx.save(); ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 3; ctx.strokeRect(ccx - cw / 2, ccy - ch / 2, cw, ch); ctx.restore();
@@ -352,7 +396,7 @@ export async function runStory(custom = {}) {
   function drawFg(ctx, s, t, L) {
     const x = L.W / 2, rows = rowsY(L, s), kick = L.s.top + 44;
     for (const o of s.ov) {
-      if (o.type === "pin") { if (o.label && s._map) { const al = win(t, o.t0, Math.min(o.t1, s.t1)); const [px, py] = s._map(o.x, o.y); chip(ctx, o.label, clamp(px, L.s.left + 200, L.s.right - 200), py + (o.labelDy ?? 120) * L.k, { alpha: al, dot: col(o.color, P.accent), size: 38 }); } continue; }
+      if (o.type === "pin") { if (o.label && s._map) { const al = win(t, o.t0, Math.min(o.t1, s.t1)); const [px, py] = s._map(o.x, o.y); chip(ctx, o.label, clamp(px, L.s.left + 200, L.s.right - 200), py + (o.labelDy ?? 120) * L.k, { alpha: al, dot: col(o.color, P.accent), size: 38, role: "pin" }); } continue; }
       const al = win(t, o.t0, o.t1, o.type === "stamp" ? 0.01 : 0.25, 0.22); if (al <= 0) continue;
       const base = o.pos === "middle" ? L.H * 0.36 - (L.head + 76) : 0;
       const y = (o.row === -1 ? kick : rows[Math.min(o.row, rows.length - 1)]) + base + (o.dy || 0);
@@ -371,21 +415,33 @@ export async function runStory(custom = {}) {
     // Honesty labels are drawn by the engine, not left to the story file: a stand-in picture always says so.
     const tag = spaced([story.notice, cr && cr.shows === "stand-in" ? (typeof s.label === "string" && s.label.trim() ? s.label : cr.label || "ILLUSTRATIVE PHOTO") : null].filter(Boolean).map(localLabel).join("  ·  ").toUpperCase());
     const cy0 = L.P ? L.H * 0.83 : L.s.bottom - 8, tsz = fit(ctx, tag, 36 * L.k * (RTL.test(tag) ? URDU_SCALE : 1), 700, L.s.w - 60);
-    if (tag) { ctx.save(); ctx.direction = dirOf(tag); st.drawChip(tag, L.s.left, L.P ? cy0 - tsz * 0.8 : cy0 - tsz * 2.6, { size: tsz, padX: tsz * 0.5, padY: tsz * 0.28, align: "left", color: "#fff", family: FONT, weight: 700, radius: 10, bg: "rgba(10,12,16,0.86)", border: "rgba(255,212,0,0.75)", dotColor: P.highlight }); ctx.restore(); }
+    if (tag) boxText(ctx, tag, L.s.left, (L.P ? cy0 - tsz * 0.8 : cy0 - tsz * 2.6) + tsz * 0.8, { size: tsz, weight: 700, padX: tsz * 0.5, padY: tsz * 0.28, radius: 10, bg: "rgba(10,12,16,0.86)", border: "rgba(255,212,0,0.75)", dot: P.highlight, align: "left", role: "label" });
     if (cr && s.credit !== false && (s.credit || cr.attribution_required)) {
       st.drawText(`Photo: ${cr.credit_line}`.slice(0, 78), L.s.left, L.P && tag ? cy0 + tsz * 1.5 : cy0, { size: 26 * L.k, weight: 600, family: FONT, color: "rgba(255,255,255,0.78)", align: "left", baseline: "middle", alpha: win(t, s.t0 + 0.3, Math.min(s.t1, DUR) - 0.1), role: "credit" });
     }
   }
   const CAP = { size: 70, ...(story.captions || {}) };
+  function capLayout(cue, L) {
+    const size = L.P ? CAP.size : CAP.size * 0.82, ws = cue.words.map((i) => ({ ...words[i], txt: words[i].w.toUpperCase() }));
+    const gap = size * (ws.some((w) => RTL.test(w.txt)) ? 0.4 : 0.28), maxW = L.s.w - 40;
+    MEAS.font = `800 ${size}px ${FONT}`; MEAS.textBaseline = "middle"; const ms = ws.map((w) => MEAS.measureText(w.txt)), widths = ms.map((m) => m.width);
+    const lines = [[]]; let cur = 0;
+    ws.forEach((w, i) => { if (cur + widths[i] > maxW && lines[lines.length - 1].length) { lines.push([]); cur = 0; } lines[lines.length - 1].push(i); cur += widths[i] + gap; });
+    const lh = Math.max(size * 1.12, ...ms.map((m) => (m.actualBoundingBoxAscent ?? size / 2) + (m.actualBoundingBoxDescent ?? size / 2) + size * 0.12));
+    const up = Math.max(size * 0.5, ...ms.map((m) => m.actualBoundingBoxAscent ?? size / 2)) + size * 0.1;
+    return { size, ws, widths, gap, lines, lh, top: L.capY - ((lines.length - 1) * lh) / 2 - up };
+  }
+  let CAPTOP = null;   // the highest any caption reaches in this video: pictures stop above it
+  function captionTop(L) {
+    if (CAPTOP == null) CAPTOP = story.captions === false ? L.H * 0.78 : Math.min(L.capY - 40, ...cues.captions.map((c) => capLayout(c, L).top));
+    return CAPTOP;
+  }
   function captions(ctx, t, L) {
     if (story.captions === false) return;
     const cue = cues.captions.find((c) => t >= c.start && t < c.end); if (!cue) return;
-    const size = L.P ? CAP.size : CAP.size * 0.82, enter = E(ramp(t, cue.start, 0.12)), a = Math.min(enter, clamp((cue.end - t) / 0.1));
-    const ws = cue.words.map((i) => ({ ...words[i], txt: words[i].w.toUpperCase() })), gap = size * 0.28, maxW = L.s.w - 40;
-    ctx.save(); ctx.font = `800 ${size}px ${FONT}`; const widths = ws.map((w) => ctx.measureText(w.txt).width); ctx.restore();
-    const lines = [[]]; let cur = 0;
-    ws.forEach((w, i) => { if (cur + widths[i] > maxW && lines[lines.length - 1].length) { lines.push([]); cur = 0; } lines[lines.length - 1].push(i); cur += widths[i] + gap; });
-    const lh = size * 1.12, y0 = L.capY - ((lines.length - 1) * lh) / 2 + lerp(14, 0, enter);
+    const enter = E(ramp(t, cue.start, 0.12)), a = Math.min(enter, clamp((cue.end - t) / 0.1));
+    const { size, ws, widths, gap, lines, lh } = capLayout(cue, L);
+    const y0 = L.capY - ((lines.length - 1) * lh) / 2 + lerp(14, 0, enter);
     lines.forEach((ln, li) => {
       const total = ln.reduce((sum, i) => sum + widths[i], 0) + gap * (ln.length - 1); let x = L.W / 2 - total / 2; const y = y0 + li * lh;
       // Urdu (and any right-to-left script) reads from the right: lay the words out in reverse
@@ -399,8 +455,20 @@ export async function runStory(custom = {}) {
   }
 
   const LOOK = { grain: 0.07, vignette: 0.45, drift: true, progress: true, fadeOut: 0.7, ...(story.look || {}) };
+  // Layout check: text never spills out of its box, and no headline, stamp, chip or caption touches a picture card.
+  window.STORY_FIT = (t) => {
+    window.seekTo(t);
+    const out = [], card = FIT.card, hit = (a, b, m) => a.x0 < b.x1 - m && a.x1 > b.x0 + m && a.y0 < b.y1 - m && a.y1 > b.y0 + m;
+    for (const f of FIT.boxes) if (f.ink.x0 < f.box.x0 - 1 || f.ink.x1 > f.box.x1 + 1 || f.ink.y0 < f.box.y0 - 1 || f.ink.y1 > f.box.y1 + 1) out.push(`"${f.text}" (${f.role}) spills out of its box`);
+    if (card) {
+      for (const f of FIT.boxes) if (f.role !== "pin" && f.role !== "label" && hit(f.box, card, 2)) out.push(`the ${f.role} "${f.text}" touches the picture`);
+      for (const x of st.frameTexts) if (["headline", "caption"].includes(x.role) && hit(x, card, 2)) out.push(`the ${x.role} "${x.text}" touches the picture`);
+    }
+    return out;
+  };
   st.start((t) => {
     const ctx = st.ctx, L = layout();
+    FIT = []; FIT.boxes = FIT; FIT.card = null;
     ctx.fillStyle = P.bg; ctx.fillRect(0, 0, L.W, L.H);
     let idx = scenes.findIndex((s) => t >= s.t0 && t < s.t1); if (idx < 0) idx = t < scenes[0].t0 ? 0 : scenes.length - 1;
     const s = scenes[idx], into = t - s.t0, cut = s.cut || "fade", xf = cut === "hard" || cut === "flash" ? 0 : (s.fade ?? 0.45);
@@ -414,6 +482,7 @@ export async function runStory(custom = {}) {
     if (LOOK.vignette) vignette(ctx, LOOK.vignette);
     const out = LOOK.fadeOut ? ramp(t, DUR - LOOK.fadeOut, LOOK.fadeOut) : 0;
     if (out > 0) { ctx.save(); ctx.globalAlpha = out; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, L.W, L.H); ctx.restore(); }
+    FIT.card = into >= xf && (s.layout || "photo") === "card" ? s._card : null;     // judged once the cut has finished
     ctx.save(); ctx.globalAlpha = (idx > 0 ? E(clamp(into / 0.3)) : 1) * (1 - out); drawFg(ctx, s, t, L); ctx.restore();
     if (out < 0.5) captions(ctx, t, L);
     if (LOOK.progress) { ctx.save(); ctx.fillStyle = "rgba(255,255,255,0.15)"; ctx.fillRect(0, 0, L.W, 8); ctx.fillStyle = P.accent; ctx.fillRect(0, 0, L.W * clamp(t / DUR), 8); ctx.restore(); }

@@ -199,6 +199,14 @@ try {
   // 3. Layout check: no text overlapping or leaving the frame.
   const qa = await runReadcheck({ target: html, aspects: [aspect], samples: Math.max(40, Math.round(meta.duration * 1.5)), browserInstance: browser });
   if (!qa.passed) die("layout check failed:\n  " + qa.aspects[aspect].issues.slice(0, 12).join("\n  "));
+  // Text inside its box, and no text on a picture card: sampled every 0.2 s over the whole video.
+  const fit = await page.evaluate((dur) => {
+    if (!window.STORY_FIT) return [];
+    const seen = new Map();
+    for (let t = 0.05; t < dur; t += 0.2) for (const m of window.STORY_FIT(t)) if (!seen.has(m)) seen.set(m, t);
+    return [...seen].map(([m, t]) => `${t.toFixed(1)}s: ${m}`);
+  }, meta.duration);
+  if (fit.length) die("text does not fit:\n  " + fit.slice(0, 12).join("\n  ") + "\n  Shorten the text, use fewer rows on that scene, or move it to a plate.");
   console.log("layout check passed");
   if (checkOnly) { console.log(JSON.stringify({ ok: true, checked: true, duration: meta.duration, preview: path.join(out, "preview.jpg"), warnings: rep.warnings.length })); process.exit(0); }
 
