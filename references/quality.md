@@ -5,7 +5,8 @@ Open the sheet and go through every frame. Fix anything that fails, then check a
 **First 3 seconds (the hook — see references/scripting.md)**
 - Strongest picture of the video, bright, subject obvious at phone size, a headline on screen by 0.5 s.
 - The hook sentence is finished by ~3 s; no greeting, background or disclaimer before it.
-- No `HOOK` or `RETENTION` warnings left from `check`.
+- No `HOOK`, `RETENTION`, `SCRIPT` or `ACCURACY` warnings left from `check` (or each named in the report).
+- The headline on the first frame says the hook in 1–4 words, not the title.
 - A viewer with the sound off understands what the video is about from this frame alone.
 
 **Every scene**
@@ -19,6 +20,15 @@ Open the sheet and go through every frame. Fix anything that fails, then check a
   label means the picture was marked `--real` wrongly: fix it with `images mark`.
 - No frame is mostly empty: a plate holds a headline, counter or checklist at mid-screen, not two small labels.
 - Labels with a place, name or date are true of the picture they sit on.
+
+**Script (re-read narration.txt once against the timeline)**
+- Every sentence passes "so" / "but" to the next; nothing reads as a list of events.
+- The payoff lands in the last 5–8 s and answers the hook's question; the last line loops or asks.
+- Every number on screen equals the spoken one and its facts.md row (`numbers sourced N/N` in `check`).
+
+**Hindi and Urdu**
+- Text is in the narration's script, every word whole (no letters split apart), nothing clipped at the top.
+- Urdu: numbers sit on the right of their words ("22 سال"), captions read right to left, at most three rows.
 
 **Rhythm**
 - A cut or a new overlay every 2–3 s, never more than 4.5 s without one. No scene under 1.2 s. Build warnings about long or short scenes fixed.

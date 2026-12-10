@@ -107,6 +107,43 @@ try {
     console.log(`HOOK  first sentence ${s1 ? s1.t.toFixed(1) + "–" + s1.end.toFixed(1) + "s" : "?"} · first big text ${(rep.scenes[0]?.overlays.map((o) => parseFloat(o)).sort((a, b) => a - b)[0] ?? NaN).toFixed(1)}s · longest quiet stretch ${gap.toFixed(1)}s · length ${dur.toFixed(0)}s`);
     rep.warnings.push(...hookW);
   }
+  // Accuracy and script craft: every number must be sourced, numbers on screen must be spoken or sourced,
+  // sentences must be speakable in one breath, no hype words, a speaking rate people can follow.
+  {
+    const cues = json(path.join(proj, "cues.json")), sents = cues.sentences || [], words = cues.words || [];
+    const story = json(path.join(proj, "story.json"));
+    const lang = story.language || "en";
+    const ascii = (x) => String(x ?? "").replace(/[\u0966-\u096F]/g, (d) => d.charCodeAt(0) - 0x966).replace(/[\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) - 0x6F0).replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660);
+    const nums = (x) => ascii(x).replace(/https?:\/\/\S+/g, " ").replace(/(\d)[,\u066C](?=\d{3}(\D|$))/g, "$1").match(/\d+(?:\.\d+)?/g) || [];
+    const ff = path.join(proj, "research", "facts.md");
+    const factN = new Set(nums(fs.existsSync(ff) ? text(ff) : ""));
+    const spoken = text(path.join(proj, "narration.txt")).replace(/\[(pause|beat)\]/gi, " ");
+    const spokenN = new Set(nums(spoken));
+    const scriptW = [];
+    const unsourced = [...spokenN].filter((n) => !factN.has(n));
+    if (unsourced.length) scriptW.push(`ACCURACY: the narration says ${unsourced.slice(0, 6).join(", ")} but research/facts.md has no row with ${unsourced.length > 1 ? "these numbers" : "this number"}. Every number (date, age, count, distance) needs a checked, linked row`);
+    const screen = [];
+    for (const sc of story.scenes || []) for (const o of sc.overlays || []) {
+      for (const t of [o.text, o.label, o.type === "counter" ? o.to : null, ...(o.items || []).map((i) => i.text)]) if (t != null && t !== "") screen.push(String(t));
+    }
+    const offScript = [...new Set(screen.flatMap((t) => nums(t)))].filter((n) => !spokenN.has(n) && !factN.has(n));
+    if (offScript.length) scriptW.push(`ACCURACY: on-screen text shows ${offScript.slice(0, 6).join(", ")}, which is neither spoken nor in research/facts.md. Text on screen may only repeat checked facts`);
+    const HYPE = /\b(incredible|unbelievable|mind[- ]?blowing|shocking|insane|jaw[- ]?dropping|you won'?t believe|like and subscribe|smash (that|the) like|subscribe)\b/i;
+    const hype = sents.filter((x) => HYPE.test(x.text)).map((x) => x.text.match(HYPE)[0]);
+    if (hype.length) scriptW.push(`SCRIPT: hype or channel talk ("${[...new Set(hype)].join('", "')}"). Show the fact that makes it surprising instead; no subscribe requests inside the story`);
+    const maxWords = lang === "en" ? 18 : 22;
+    let longest = 0;
+    for (const x of sents.slice(1)) {
+      const n = x.text.split(/\s+/).filter(Boolean).length, d = x.end - x.t; longest = Math.max(longest, d);
+      if (n > maxWords || d > 5.8) scriptW.push(`SCRIPT: the sentence at ${x.t.toFixed(1)}s runs ${d.toFixed(1)}s (${n} words): "${x.text.slice(0, 60)}…". Split it: one idea per sentence, 6–14 words`);
+    }
+    const talk = words.length ? words[words.length - 1].e - words[0].s : 0;
+    const wpm = talk > 5 ? Math.round(words.length / talk * 60) : 0;
+    if (lang !== "hi" && wpm > 178) scriptW.push(`SCRIPT: ${wpm} words per minute is hard to follow. Cut words, or slow the voice ("voice": {"rate": "-5%"})`);
+    if (wpm && wpm < 120) scriptW.push(`SCRIPT: ${wpm} words per minute feels slow on a Short. Cut pauses ("pacing": 0.85) or speed up the voice ("rate": "+8%")`);
+    console.log(`SCRIPT ${words.length} words · ${wpm} wpm · longest sentence ${longest.toFixed(1)}s · numbers sourced ${spokenN.size - unsourced.length}/${spokenN.size}`);
+    rep.warnings.push(...scriptW);
+  }
   // how bright is each picture scene? (a near-black opening loses the viewer before the first word)
   for (const s of rep.scenes) {
     if (!cr0[s.image]) continue;

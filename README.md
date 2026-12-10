@@ -51,8 +51,9 @@ or just a topic:
 
 > Make a 40-second Short about the Tunguska explosion of 1908. Write the script yourself.
 
-The agent reads `AGENTS.md` and does the rest: checks the facts, records the narration, finds and downloads
-pictures, builds the video and writes the upload text. In Claude Code you can also type `/story-short`.
+The agent reads `AGENTS.md` and does the rest: checks the facts, writes three hooks and keeps the strongest,
+shapes the script (hook, stakes, turn, payoff), records the narration, finds and downloads pictures, builds
+the video and writes the upload text. In Claude Code you can also type `/story-short`.
 
 If your agent does not pick up the instructions on its own, start your message with:
 "Read AGENTS.md in this folder and follow it."
@@ -91,6 +92,12 @@ In `projects/<name>/`:
 - **No sources, no video.** `check` and `build` stop unless `research/facts.md` lists the claims with links to the pages that confirm them.
 - **Stand-in pictures are labelled automatically.** Each picture is recorded as real or stand-in when it is chosen; stand-ins carry an on-screen label the agent cannot forget or remove.
 - **Unconfirmed stories say so.** `"notice": "UNVERIFIED STORY"` in `story.json` stays on screen for the whole video.
+- **Hook and retention checks.** `check` measures when the first sentence ends (target: by 3 s), warm-up or
+  disclaimer openings, the longest stretch with nothing new on screen, the length and the tail.
+- **Script checks.** Sentences too long to follow, hype words ("incredible", "you won't believe"), a speaking
+  rate that is too fast or too slow.
+- **Number checks.** Every number spoken must have a sourced row in `research/facts.md`, and every number on
+  screen must be spoken or sourced.
 - **Warnings for weak videos:** dark opening picture, no opening headline, near-empty frames, slow pace, unmarked pictures, unconfirmed claims.
 
 ## What works well, and what does not
@@ -105,8 +112,9 @@ Known limits:
 - The agent needs web access to check facts and must be able to look at images to choose good pictures.
 - The narration uses Microsoft Edge's online read-aloud voices through the `edge-tts` package. This is an
   unofficial free service: it needs an internet connection and could change or stop working.
-- Tested with English scripts. Other languages written in Latin letters should work with a matching voice;
-  scripts in other alphabets (Arabic, Urdu, Hindi, Chinese…) are not supported yet.
+- Tested with English, Hindi and Urdu scripts. Other languages written in Latin letters should work with a
+  matching voice; other alphabets (Arabic, Chinese, Bengali…) are not supported yet. Have a native speaker
+  read Hindi and Urdu scripts once before publishing.
 - Rendering a one-minute video takes a few minutes and is slower on old computers.
 - Small pictures on Wikimedia Commons (under 960 px wide) cannot be fetched automatically.
 
@@ -146,7 +154,7 @@ The format of `story.json` is described in `references/story-schema.md`; a full 
 ```
 AGENTS.md        the workflow the agent follows (the same text for every agent)
 story.mjs        the one command
-references/      script rules, picture sourcing and licences, story.json format, quality checklist
+references/      script writing (hooks, structure, flow), pictures and licences, story.json format, quality checklist
 engine/          the page that draws the video, and its typeface
 tools/           narration, picture search, audio mix, build
 vendor/          renderer parts from the MIT-licensed explainer-video project
@@ -157,6 +165,7 @@ projects/        one folder per video (yours are not committed to git)
 
 - Code in this repository: MIT, see `LICENSE`.
 - `vendor/explainer-video`: parts of [explainer-video](https://github.com/kaomei/explainer-video) by Crazy Mei, MIT.
-- `engine/fonts`: Barlow Condensed by The Barlow Project Authors, SIL Open Font License 1.1.
+- `engine/fonts`: Barlow Condensed by The Barlow Project Authors; Noto Sans Devanagari and Noto Nastaliq Urdu
+  by the Noto Project Authors. All under the SIL Open Font License 1.1.
 - Pictures in the example project: see `projects/pompeii-casts/img/credits.json`.
 - Videos you make are yours. The pictures in them remain under their own licences: keep the credits.
