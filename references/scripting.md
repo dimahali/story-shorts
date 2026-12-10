@@ -164,7 +164,9 @@ and `ACCURACY` warnings. Fix every one or name it with a reason in the report.
 ---
 
 ## Hindi and Urdu
-`node story.mjs new <name> --language hi` (or `ur`). Write the script in the language itself, in Devanagari
+For a version of an English video, and for any Hindi/Urdu script, also follow `references/translation.md`
+(natural, not word-for-word; names and loanwords; respect forms; back-translation).
+`node story.mjs new <name> --language hi` (or `ur`); a version of a finished video: `--from <name>`. Write the script in the language itself, in Devanagari
 for Hindi and Urdu script for Urdu (not Roman Urdu): everyday spoken Hindustani, short sentences, respectful
 plural for real people ("वो … करते रहे" / "وہ … کرتے رہے"). End sentences with । (Hindi) or ۔ / ؟ (Urdu):
 the pause timing and captions read them. Numbers as digits ("22 साल", "1982 تک").
@@ -175,7 +177,7 @@ the pause timing and captions read them. Numbers as digits ("22 साल", "198
   "سمادھی"; Nastaliq also splits some loan spellings badly).
 - Voices (default female): `hi-IN-SwaraNeural`, `ur-PK-UzmaNeural`, `ur-IN-GulNeural`; male:
   `hi-IN-MadhurNeural`, `ur-PK-AsadNeural`, `ur-IN-SalmanNeural`. Set `"voice": {"name": …}` in story.json.
-- The Hindi voice is slower: if the video runs long, try `"rate": "+10%"` or cut a beat. Urdu at +0%.
+- The Hindi voice is slow, so Hindi projects start at `"rate": "+10%"`; Urdu at +0%. Still long? Cut a beat.
 - On-screen text in the same script as the narration. The engine ships Noto Sans Devanagari and Noto
   Nastaliq Urdu and lays Urdu out right to left by itself. Urdu headlines: 1–3 words.
 - Urdu Nastaliq is tall: at most three text rows on a plate; `check` stops on any overlap.

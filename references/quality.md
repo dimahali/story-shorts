@@ -5,7 +5,7 @@ Open the sheet and go through every frame. Fix anything that fails, then check a
 **First 3 seconds (the hook — see references/scripting.md)**
 - Strongest picture of the video, bright, subject obvious at phone size, a headline on screen by 0.5 s.
 - The hook sentence is finished by ~3 s; no greeting, background or disclaimer before it.
-- No `HOOK`, `RETENTION`, `SCRIPT` or `ACCURACY` warnings left from `check` (or each named in the report).
+- No `HOOK`, `RETENTION`, `SCRIPT`, `ACCURACY`, `LANGUAGE` or `SCREEN` warnings left from `check` (or each named in the report).
 - The headline on the first frame says the hook in 1–4 words, not the title.
 - A viewer with the sound off understands what the video is about from this frame alone.
 

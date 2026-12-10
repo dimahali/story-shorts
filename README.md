@@ -69,6 +69,7 @@ If your agent does not pick up the instructions on its own, start your message w
 | "Quieter music", "fewer sound effects", "no music" | soft music and effects under the voice |
 | A different voice, e.g. "female voice" or `en-GB-RyanNeural` | `en-US-AndrewMultilingualNeural` (male) |
 | "In Hindi" / "in Urdu" | English. Hindi and Urdu get a female voice by default, with captions and headlines in Devanagari / Urdu script |
+| "Make an Urdu (or Hindi) version of this video" | a natural re-write by meaning, not a word-for-word translation, reusing the same pictures and checked facts |
 
 You can shape the delivery in the script itself: a blank line starts a new thought, `[pause]` adds half a
 second of silence, `[beat]` a full second.
@@ -96,6 +97,8 @@ In `projects/<name>/`:
   disclaimer openings, the longest stretch with nothing new on screen, the length and the tail.
 - **Script checks.** Sentences too long to follow, hype words ("incredible", "you won't believe"), a speaking
   rate that is too fast or too slow.
+- **Language checks** for Hindi and Urdu: no English letters or mixed scripts on screen or in the narration,
+  Urdu ک / ی instead of their Arabic look-alikes.
 - **Number checks.** Every number spoken must have a sourced row in `research/facts.md`, and every number on
   screen must be spoken or sourced.
 - **Warnings for weak videos:** dark opening picture, no opening headline, near-empty frames, slow pace, unmarked pictures, unconfirmed claims.
@@ -129,6 +132,7 @@ node story.mjs images search my-video "first subject" "second subject"
 node story.mjs images pick my-video "first subject" 3 hero --real      # or --stand-in
 node story.mjs check my-video
 node story.mjs build my-video
+node story.mjs new my-video-ur --from my-video --language ur           # an Urdu version (then translate)
 ```
 
 `node story.mjs help` lists all commands. `node story.mjs doctor` checks the installation.
@@ -154,7 +158,7 @@ The format of `story.json` is described in `references/story-schema.md`; a full 
 ```
 AGENTS.md        the workflow the agent follows (the same text for every agent)
 story.mjs        the one command
-references/      script writing (hooks, structure, flow), pictures and licences, story.json format, quality checklist
+references/      script writing (hooks, structure, flow), Hindi/Urdu translation, pictures and licences, story.json format, quality checklist
 engine/          the page that draws the video, and its typeface
 tools/           narration, picture search, audio mix, build
 vendor/          renderer parts from the MIT-licensed explainer-video project

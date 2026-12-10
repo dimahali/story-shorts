@@ -131,6 +131,28 @@ try {
     const HYPE = /\b(incredible|unbelievable|mind[- ]?blowing|shocking|insane|jaw[- ]?dropping|you won'?t believe|like and subscribe|smash (that|the) like|subscribe)\b/i;
     const hype = sents.filter((x) => HYPE.test(x.text)).map((x) => x.text.match(HYPE)[0]);
     if (hype.length) scriptW.push(`SCRIPT: hype or channel talk ("${[...new Set(hype)].join('", "')}"). Show the fact that makes it surprising instead; no subscribe requests inside the story`);
+    // Hindi and Urdu: one script throughout, Urdu letters (not Arabic look-alikes), nothing left untranslated.
+    if (lang === "hi" || lang === "ur") {
+      const LATIN = /[A-Za-z]{2,}/, DEVA = /[\u0900-\u097F]/, ARAB = /[\u0600-\u06FF]/;
+      const other = lang === "hi" ? ARAB : DEVA, otherName = lang === "hi" ? "Urdu" : "Hindi";
+      const shown = [...screen, story.notice || ""].filter(Boolean);
+      const latinScreen = shown.filter((t) => LATIN.test(t));
+      if (latinScreen.length) scriptW.push(`LANGUAGE: on-screen text in English letters: "${latinScreen.slice(0, 4).join('", "')}". Translate it, or write the word in ${lang === "hi" ? "Devanagari (ट्रक)" : "Urdu script (ٹرک)"} if people say it in English`);
+      const mixed = shown.filter((t) => other.test(t));
+      if (mixed.length) scriptW.push(`LANGUAGE: on-screen text in ${otherName} script: "${mixed.slice(0, 3).join('", "')}". Use the narration's script`);
+      const latinSpoken = [...new Set(spoken.match(/[A-Za-z][A-Za-z'-]+/g) || [])];
+      if (latinSpoken.length) scriptW.push(`LANGUAGE: the narration has words in English letters (${latinSpoken.slice(0, 5).join(", ")}). Write names and loanwords in ${lang === "hi" ? "Devanagari" : "Urdu script"}: the voice and the captions then handle them correctly`);
+      if (other.test(spoken)) scriptW.push(`LANGUAGE: the narration contains ${otherName} letters. Write the whole script in ${lang === "hi" ? "Devanagari" : "Urdu script"}`);
+      if (lang === "ur") {
+        const arabic = [...new Set([spoken, ...shown].join(" ").match(/[\u0643\u064A\u0649]/g) || [])];
+        if (arabic.length) scriptW.push(`LANGUAGE: Arabic letters ${arabic.join(" ")} instead of the Urdu ک / ی. They look and sound wrong in Urdu: replace them`);
+      }
+    }
+    const nw = (t) => String(t).trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+    const big = (story.scenes || []).flatMap((sc) => (sc.overlays || []).filter((o) => (o.type === "headline" || o.type === "stamp") && o.text));
+    const longText = [...big.filter((o) => nw(o.text) > (lang === "ur" ? 4 : 5)).map((o) => o.text),
+      ...(story.scenes || []).flatMap((sc) => (sc.overlays || []).filter((o) => o.type === "chip" && o.text && nw(o.text) > 6).map((o) => o.text))];
+    if (longText.length) scriptW.push(`SCREEN: on-screen text too long to read at a glance: "${longText.slice(0, 3).join('", "')}". headlines and stamps 1–4 words (Urdu 1–3), chips up to 6; the captions carry the rest`);
     const maxWords = lang === "en" ? 18 : 22;
     let longest = 0;
     for (const x of sents.slice(1)) {

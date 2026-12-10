@@ -48,11 +48,16 @@ How long commands take, so you can set timeouts: `narrate` 10–40 s, `images se
 ### 0. Read the request
 Note what the user gave and asked for: a finished script (keep their wording), a raw story (Quora, Reddit, a
 post: you shape it), or only a topic (you research and write); pictures; the language (English, Hindi,
-Urdu); a voice ("female voice"); a length. Anything not stated takes the default: English, male voice,
+Urdu); a version in another language of a video or script ("make this in Urdu too"); a voice ("female
+voice"); a length. Anything not stated takes the default: English, male voice,
 30–50 s. Do not ask questions the defaults answer. Ask only when the story's core cannot be confirmed (step 2).
 
 ### 1. Start the project
 `node story.mjs new <short-name> --title "…" [--language en|hi|ur] [--voice NAME]`.
+**A Hindi or Urdu version of a finished video:** `node story.mjs new <name>-ur --from <name> --language ur`
+(or `-hi` / `hi`): it copies the pictures, credits, fact check and scene plan and lists everything to
+translate in `research/translation.md`. Then follow `references/translation.md` instead of steps 2, 5 and 6.
+Several languages are asked for? Make the first version completely, then one `--from` version per language.
 **Pictures given with the request** (files, a folder, images pasted into the chat) go in right away, before
 any search: `node story.mjs images supplied <short-name> <file-or-folder> …` (collages: one `--crop` per
 panel). They are used as given, without a licence check: the rights are the user's decision. See
@@ -84,7 +89,10 @@ escalation joined by "so"/"but", the turn, the payoff, a loop line) → the draf
   (a greeting, a slow first line), and report each change with the reason.
 - A raw story: you write the script from it, keeping its meaning and its best lines.
 - Put the script in `projects/<name>/narration.txt`: the spoken words only, blank lines between thoughts,
-  `[pause]` before a reveal. Hindi / Urdu: see the end of `references/scripting.md`.
+  `[pause]` before a reveal.
+- **Hindi or Urdu** (written directly or translated from English): also read `references/translation.md`.
+  Never translate word for word: understand each line's meaning and job, write it as a native storyteller
+  would say it, keep names and everyday loanwords, back-translate to check nothing changed.
 
 ### 4. Record the narration
 `node story.mjs narrate <name>` prints each sentence with its start time: this is the timeline you cut to.
@@ -140,7 +148,8 @@ SCRIPT  106 words · 145 wpm · longest sentence 5.4s · numbers sourced 8/8
 
 Then `WARNING` lines: `HOOK` (slow or warm-up opening, framing too early), `RETENTION` (nothing new on screen
 for > 4.5 s, too long, long tail), `SCRIPT` (long sentence, hype words, speaking rate), `ACCURACY` (a number
-without a source), dark scenes, unconfirmed claims. Open the preview and judge every frame with
+without a source), `LANGUAGE` (English letters or the wrong script in a Hindi/Urdu video, Arabic ك/ي in
+Urdu), `SCREEN` (on-screen text too long to read), dark scenes, unconfirmed claims. Open the preview and judge every frame with
 `references/quality.md`. Fix everything you can see in one edit, run again. Two or three rounds is normal.
 Every `WARNING` is fixed, or named in the report with the reason it stays.
 
@@ -175,6 +184,8 @@ before uploading. Never upload, schedule or publish anything yourself unless ask
 | `RETENTION: nothing new appears on screen for …` | Add an overlay (chip, headline, counter) or split the scene. |
 | `SCRIPT: the sentence at … runs …` | Split it into two sentences, narrate again. |
 | `ACCURACY: … has no row` / `… neither spoken nor in facts.md` | Add the sourced row to facts.md, or remove the number. |
+| `LANGUAGE: …` | Translate the text or write the loanword in the narration's script; replace ك ي with ک ی. |
+| `SCREEN: on-screen text too long …` | Headlines and stamps 1–4 words (Urdu 1–3), chips up to 6. |
 | `scene N is very dark` | A lighter `grade`, lower `"shade"`, or another picture. |
 | Image search returns nothing / connection errors | Shorter queries (2–3 words), another wording, `--sources openverse`. Retry once; then use a plate. |
 | `build` takes long | Normal: 2–6 minutes. Run it in the background and read `out/build.log`. |
