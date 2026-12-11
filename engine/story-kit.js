@@ -370,12 +370,15 @@ export async function runStory(custom = {}) {
       const used = Math.max(0, ...s.ov.filter((o) => o.type !== "pin" && o.pos !== "middle").map((o) => Math.min(o.row, 4)));
       const cTop = rowsY(L, s)[used] + rowExtents(s).rows[used].down + 36 * L.k, cBot = captionTop(L) - 36 * L.k;
       const maxW = L.P ? L.W - 2 * 28 : L.W * 0.5, maxH = L.P ? cBot - cTop : L.H * 0.62;
-      const ar = img.width / img.height, crop = s.whole ? 1 : 1.25, cw = Math.min(maxW, maxH * ar * crop), ch = Math.min(maxH, cw / ar * crop), ccx = L.W / 2, ccy = L.P ? (cTop + cBot) / 2 : L.H * 0.56;
+      // A tall picture is usually a person: never trim its top or bottom (heads get cut), and let the slow zoom
+      // grow downward from the top. Wide pictures may lose a little at the sides to fill the space.
+      const ar = img.width / img.height, tall = ar < 1, crop = s.whole || tall ? 1 : 1.25, cw = Math.min(maxW, maxH * ar * crop), ch = Math.min(maxH, cw / ar * crop), ccx = L.W / 2, ccy = L.P ? (cTop + cBot) / 2 : L.H * 0.56;
       s._card = { x0: ccx - cw / 2, y0: ccy - ch / 2, x1: ccx + cw / 2, y1: ccy + ch / 2 };
       ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 40; ctx.fillStyle = "#111"; ctx.fillRect(ccx - cw / 2, ccy - ch / 2, cw, ch); ctx.restore();
       ctx.save(); ctx.beginPath(); ctx.rect(ccx - cw / 2, ccy - ch / 2, cw, ch); ctx.clip(); ctx.filter = s.grade.filter || "none";
       const cov = Math.max(cw / img.width, ch / img.height), z = lerp(a.zoom ?? 1.0, b.zoom ?? 1.08, q), dw = img.width * cov * z, dh = img.height * cov * z;      // cover the frame, cropping a little
-      const ox = clamp(ccx - fx * dw, ccx + cw / 2 - dw, ccx - cw / 2), oy = clamp(ccy - fy * dh, ccy + ch / 2 - dh, ccy - ch / 2);
+      const cfy = s.focus ? fy : tall ? 0.2 : fy;
+      const ox = clamp(ccx - fx * dw, ccx + cw / 2 - dw, ccx - cw / 2), oy = clamp(ccy - cfy * dh, ccy + ch / 2 - dh, ccy - ch / 2);
       ctx.drawImage(img, ox, oy, dw, dh); ctx.restore();
       ctx.save(); ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 3; ctx.strokeRect(ccx - cw / 2, ccy - ch / 2, cw, ch); ctx.restore();
       s._map = (u, v) => [ox + u * dw, oy + v * dh];

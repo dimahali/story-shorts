@@ -61,8 +61,9 @@ The first scene starts at 0 without `at`.
 
 - A tall frame shows only the middle ~32% of a wide photo. Set `focus` on the subject, or use `card`.
 - `card` is for pictures under ~1080 px on the short side, documents, portraits and anything that must be seen
-  whole. The card fills the full width between the last text row and the captions, cropping up to a fifth of
-  the picture to fill the space (`focus` picks what stays; `"whole": true` shows a document or map uncropped).
+  whole. The card fills the full width between the last text row and the captions. A wide picture may lose up
+  to a fifth at the sides to fill the space (`focus` picks what stays; `"whole": true` shows a document or map
+  uncropped). A tall picture (a person) is never trimmed at the top or bottom, and its zoom keeps the head in.
   Keep card scenes to one or two text rows: more rows make the picture shorter.
 - `xray`, `blue`, `noir` change what the picture claims. An X-ray *look* on an ordinary photo must be labelled
   as an illustration (a kicker chip is enough).
